@@ -1,0 +1,32 @@
+; Engine configuration file.
+config_version=5
+
+[application]
+
+config/name="Apex Karriere"
+config/version="0.1.0"
+config/description="F1 artige Karriere Sim mit Fokus auf Fahrphysik, ERS und Entwicklung"
+run/main_scene="res://src/main.tscn"
+config/features=PackedStringArray("4.7", "Forward Plus")
+
+[autoload]
+
+Settings="*res://src/core/settings.gd"
+Career="*res://src/career/career.gd"
+Updater="*res://src/core/updater.gd"
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[physics]
+
+common/physics_ticks_per_second=240
+common/max_physics_steps_per_frame=12
+
+[rendering]
+
+anti_aliasing/quality/msaa_3d=2

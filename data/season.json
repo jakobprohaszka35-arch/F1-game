@@ -1,0 +1,10 @@
+{
+  "_info": "Saisonregeln. Kalender nutzt Strecken aus data/tracks. Werte frei editierbar.",
+  "calendar": ["porto_celeste", "inntalring", "porto_celeste", "inntalring", "porto_celeste", "inntalring"],
+  "points": [25, 18, 15, 12, 10, 8, 6, 4, 2, 1],
+  "cost_cap_m": 140,
+  "weeks_between_races": 2,
+  "wind_tunnel_base_hours": 320,
+  "atr_by_position": [0.70, 0.75, 0.80, 0.85, 0.90, 0.95, 1.00, 1.05, 1.10, 1.15],
+  "income_by_position_m": [12, 11, 10, 9, 8, 7, 6, 5, 4, 3]
+}

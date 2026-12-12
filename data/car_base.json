@@ -1,0 +1,72 @@
+{
+  "_info": "Basiswerte fuer das Auto. Alle Einheiten SI (kg, m, N, W, J). Team Ratings skalieren einige Werte. Angelehnt an aktuelle F1 Regeln, aber bewusst editierbar und kein offizieller Datensatz.",
+  "mass_kg": 770.0,
+  "driver_kg": 80.0,
+  "fuel_start_kg": 70.0,
+  "fuel_burn_kg_per_s_full": 0.028,
+  "wheelbase_m": 3.6,
+  "track_width_m": 1.6,
+  "cg_height_m": 0.29,
+  "weight_front": 0.45,
+  "yaw_inertia": 1050.0,
+  "roll_stiffness_front": 0.56,
+  "wheel_radius_m": 0.36,
+
+  "aero": {
+    "rho": 1.225,
+    "cla": 5.0,
+    "cda": 1.25,
+    "cda_low_drag": 0.95,
+    "aero_balance_front": 0.41
+  },
+
+  "tire": {
+    "B": 12.0,
+    "C": 1.9,
+    "E": 0.2,
+    "mu": 1.85,
+    "load_sens": 0.08,
+    "fz_nom": 4000.0,
+    "trail_m": 0.045,
+    "optimal_temp_c": 100.0,
+    "temp_window_c": 25.0
+  },
+
+  "compounds": {
+    "soft":   { "grip": 1.03, "wear_per_mj": 0.0018, "heat": 1.15 },
+    "medium": { "grip": 1.00, "wear_per_mj": 0.0011, "heat": 1.00 },
+    "hard":   { "grip": 0.97, "wear_per_mj": 0.0007, "heat": 0.85 }
+  },
+
+  "powertrain": {
+    "ice_power_w": 400000.0,
+    "rpm_idle": 4000.0,
+    "rpm_peak": 10500.0,
+    "rpm_max": 15000.0,
+    "gear_ratios": [3.2, 2.55, 2.1, 1.78, 1.55, 1.38, 1.24, 1.12],
+    "final_drive": 5.0,
+    "drivetrain_eff": 0.92,
+    "shift_up_rpm": 14300.0,
+    "shift_down_rpm": 9500.0,
+    "shift_time_s": 0.03
+  },
+
+  "ers": {
+    "mguk_power_w": 350000.0,
+    "battery_j": 4000000.0,
+    "harvest_limit_per_lap_j": 8500000.0,
+    "harvest_brake_power_w": 350000.0,
+    "superclip_power_w": 150000.0,
+    "balanced_cutoff_kmh": 300.0
+  },
+
+  "brakes": {
+    "max_force_n": 48000.0,
+    "bias_front": 0.57
+  },
+
+  "steering": {
+    "max_lock_rad": 0.32,
+    "ffb_max_nm": 9.0
+  }
+}

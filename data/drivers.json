@@ -1,0 +1,25 @@
+{
+  "_info": "Fiktive Fahrer. Ratings 0 bis 100. potential = wohin sich der Fahrer entwickeln kann. Alles editierbar.",
+  "drivers": [
+    {"id": "d01", "name": "Lukas Brenner",     "nation": "AUT", "number": 7,  "age": 27, "team": "aurora",    "pace": 92, "racecraft": 90, "consistency": 89, "tyre_mgmt": 86, "wet": 88, "aggression": 70, "potential": 94},
+    {"id": "d02", "name": "Mateo Varela",      "nation": "ARG", "number": 19, "age": 24, "team": "aurora",    "pace": 88, "racecraft": 84, "consistency": 83, "tyre_mgmt": 82, "wet": 80, "aggression": 75, "potential": 93},
+    {"id": "d03", "name": "Kenji Arata",       "nation": "JPN", "number": 11, "age": 29, "team": "velox",     "pace": 91, "racecraft": 88, "consistency": 90, "tyre_mgmt": 89, "wet": 86, "aggression": 60, "potential": 91},
+    {"id": "d04", "name": "Elias Lindqvist",   "nation": "SWE", "number": 42, "age": 22, "team": "velox",     "pace": 87, "racecraft": 80, "consistency": 78, "tyre_mgmt": 78, "wet": 82, "aggression": 80, "potential": 95},
+    {"id": "d05", "name": "Noah Achterberg",   "nation": "NED", "number": 5,  "age": 31, "team": "nordwand",  "pace": 89, "racecraft": 91, "consistency": 92, "tyre_mgmt": 90, "wet": 90, "aggression": 55, "potential": 89},
+    {"id": "d06", "name": "Rafael Quintana",   "nation": "MEX", "number": 23, "age": 26, "team": "nordwand",  "pace": 86, "racecraft": 85, "consistency": 84, "tyre_mgmt": 83, "wet": 79, "aggression": 68, "potential": 90},
+    {"id": "d07", "name": "Theo Marchetti",    "nation": "ITA", "number": 16, "age": 25, "team": "fulmine",   "pace": 88, "racecraft": 83, "consistency": 81, "tyre_mgmt": 80, "wet": 84, "aggression": 77, "potential": 92},
+    {"id": "d08", "name": "Samuel Okafor",     "nation": "NGA", "number": 9,  "age": 28, "team": "fulmine",   "pace": 85, "racecraft": 86, "consistency": 85, "tyre_mgmt": 84, "wet": 81, "aggression": 62, "potential": 87},
+    {"id": "d09", "name": "Jonas Weidinger",   "nation": "GER", "number": 30, "age": 23, "team": "kestrel",   "pace": 84, "racecraft": 79, "consistency": 80, "tyre_mgmt": 78, "wet": 77, "aggression": 72, "potential": 91},
+    {"id": "d10", "name": "Adrien Morel",      "nation": "FRA", "number": 14, "age": 33, "team": "kestrel",   "pace": 83, "racecraft": 88, "consistency": 88, "tyre_mgmt": 87, "wet": 85, "aggression": 58, "potential": 83},
+    {"id": "d11", "name": "Oscar Hallberg",    "nation": "NOR", "number": 21, "age": 21, "team": "meridian",  "pace": 83, "racecraft": 75, "consistency": 74, "tyre_mgmt": 75, "wet": 76, "aggression": 82, "potential": 94},
+    {"id": "d12", "name": "Diego Castellanos", "nation": "ESP", "number": 3,  "age": 30, "team": "meridian",  "pace": 82, "racecraft": 84, "consistency": 83, "tyre_mgmt": 82, "wet": 80, "aggression": 66, "potential": 84},
+    {"id": "d13", "name": "Finn Gallagher",    "nation": "IRL", "number": 27, "age": 26, "team": "ironpeak",  "pace": 81, "racecraft": 80, "consistency": 79, "tyre_mgmt": 80, "wet": 78, "aggression": 70, "potential": 85},
+    {"id": "d14", "name": "Yuto Kanemura",     "nation": "JPN", "number": 61, "age": 20, "team": "ironpeak",  "pace": 80, "racecraft": 72, "consistency": 72, "tyre_mgmt": 71, "wet": 70, "aggression": 78, "potential": 93},
+    {"id": "d15", "name": "Callum Rhys",       "nation": "GBR", "number": 8,  "age": 27, "team": "solstice",  "pace": 80, "racecraft": 81, "consistency": 80, "tyre_mgmt": 79, "wet": 82, "aggression": 64, "potential": 84},
+    {"id": "d16", "name": "Bruno Tavares",     "nation": "BRA", "number": 12, "age": 24, "team": "solstice",  "pace": 79, "racecraft": 77, "consistency": 76, "tyre_mgmt": 76, "wet": 79, "aggression": 74, "potential": 88},
+    {"id": "d17", "name": "Viktor Sorensen",   "nation": "DEN", "number": 33, "age": 29, "team": "halcyon",   "pace": 78, "racecraft": 79, "consistency": 81, "tyre_mgmt": 82, "wet": 77, "aggression": 60, "potential": 81},
+    {"id": "d18", "name": "Aiden Kowalski",    "nation": "POL", "number": 51, "age": 22, "team": "halcyon",   "pace": 78, "racecraft": 73, "consistency": 73, "tyre_mgmt": 72, "wet": 74, "aggression": 76, "potential": 89},
+    {"id": "d19", "name": "Marco Bellandi",    "nation": "ITA", "number": 77, "age": 34, "team": "tidewater", "pace": 76, "racecraft": 82, "consistency": 82, "tyre_mgmt": 83, "wet": 80, "aggression": 55, "potential": 77},
+    {"id": "d20", "name": "Ravi Menon",        "nation": "IND", "number": 88, "age": 21, "team": "tidewater", "pace": 77, "racecraft": 71, "consistency": 71, "tyre_mgmt": 70, "wet": 72, "aggression": 79, "potential": 90}
+  ]
+}

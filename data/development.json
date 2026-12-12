@@ -1,0 +1,12 @@
+{
+  "_info": "Entwicklungsprojekte wie im Manager Modus. rating = welcher Wert am Auto steigt. Kosten in Mio Euro, Windkanal Stunden, Dauer in Wochen.",
+  "parts": {
+    "front_wing":  {"name": "Frontflügel",   "rating": "aero",        "cost_m": 3.5, "wt_hours": 60,  "weeks": 3, "gain_min": 0.6, "gain_max": 1.6},
+    "rear_wing":   {"name": "Heckflügel",    "rating": "aero",        "cost_m": 3.0, "wt_hours": 50,  "weeks": 3, "gain_min": 0.5, "gain_max": 1.4},
+    "floor":       {"name": "Unterboden",    "rating": "aero",        "cost_m": 6.0, "wt_hours": 110, "weeks": 5, "gain_min": 1.2, "gain_max": 3.0},
+    "sidepods":    {"name": "Seitenkästen",  "rating": "aero",        "cost_m": 4.5, "wt_hours": 80,  "weeks": 4, "gain_min": 0.8, "gain_max": 2.0},
+    "suspension":  {"name": "Aufhängung",    "rating": "chassis",     "cost_m": 4.0, "wt_hours": 20,  "weeks": 4, "gain_min": 0.8, "gain_max": 2.2},
+    "gearbox":     {"name": "Getriebe",      "rating": "reliability", "cost_m": 2.5, "wt_hours": 0,   "weeks": 3, "gain_min": 1.0, "gain_max": 3.0},
+    "power_unit":  {"name": "Antrieb",       "rating": "power",       "cost_m": 8.0, "wt_hours": 0,   "weeks": 8, "gain_min": 0.5, "gain_max": 1.5}
+  }
+}

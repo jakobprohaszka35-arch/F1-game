@@ -1,0 +1,202 @@
+extends SceneTree
+## Headless Tests: godot --headless --path . --script res://tests/run_tests.gd
+## Prüft, ob die Physik plausible F1 Werte liefert und die KI eine Runde schafft.
+
+const DT := 1.0 / 240.0
+var failed := 0
+var passed := 0
+
+
+func _initialize() -> void:
+	print("== Apex Karriere Tests ==")
+	test_top_speed()
+	test_acceleration()
+	test_braking()
+	test_ers_harvest()
+	test_lockup_without_abs()
+	test_damage()
+	for t in ["inntalring", "porto_celeste"]:
+		test_ai_lap(t)
+	test_career_roundtrip()
+	test_development()
+	print("== %d bestanden, %d fehlgeschlagen ==" % [passed, failed])
+	quit(1 if failed > 0 else 0)
+
+
+func check(cond: bool, msg: String) -> void:
+	if cond:
+		passed += 1
+		print("  OK   ", msg)
+	else:
+		failed += 1
+		print("  FAIL ", msg)
+
+
+func test_top_speed() -> void:
+	var c := CarSim.new()
+	c.ers_mode = 1
+	var vmax := 0.0
+	for i in int(60.0 / DT):
+		c.in_throttle = 1.0
+		c.step(DT)
+		vmax = max(vmax, c.speed())
+		if i % int(1.0 / DT) == 0:
+			c.battery = c.battery_cap  # Batterie voll halten, reine Spitze messen
+	check(vmax * 3.6 > 300.0 and vmax * 3.6 < 375.0, "Topspeed %.1f km/h (300 bis 375)" % (vmax * 3.6))
+
+
+func test_acceleration() -> void:
+	var c := CarSim.new()
+	var t := 0.0
+	var t200 := -1.0
+	var t100 := -1.0
+	while t < 15.0:
+		c.in_throttle = 1.0
+		c.step(DT)
+		t += DT
+		if t100 < 0.0 and c.speed() * 3.6 >= 100.0:
+			t100 = t
+		if t200 < 0.0 and c.speed() * 3.6 >= 200.0:
+			t200 = t
+			break
+	check(t100 > 1.8 and t100 < 3.6, "0 auf 100 in %.2f s (1.8 bis 3.6)" % t100)
+	check(t200 > 3.8 and t200 < 7.5, "0 auf 200 in %.2f s (3.8 bis 7.5)" % t200)
+
+
+func test_braking() -> void:
+	var c := CarSim.new()
+	c.vx = 300.0 / 3.6
+	c.gear = 8
+	var start := c.pos
+	var t := 0.0
+	var at100 := -1.0
+	while c.speed() > 100.0 / 3.6 and t < 10.0:
+		c.in_brake = 1.0
+		c.step(DT)
+		t += DT
+	var dist := c.pos.distance_to(start)
+	check(dist > 60.0 and dist < 160.0, "Bremsweg 300 auf 100 km/h: %.1f m in %.2f s" % [dist, t])
+	check(c.harvested_lap > 0.0, "Rekuperation beim Bremsen: %.2f MJ" % (c.harvested_lap / 1.0e6))
+
+
+func test_ers_harvest() -> void:
+	var c := CarSim.new()
+	c.battery = 0.0
+	c.vx = 250.0 / 3.6
+	c.gear = 7
+	c.ers_mode = 0
+	for i in int(5.0 / DT):
+		c.in_throttle = 1.0
+		c.step(DT)
+	check(c.battery > 0.5e6, "Laden Modus füllt Batterie: %.2f MJ in 5 s" % (c.battery / 1.0e6))
+	var c2 := CarSim.new()
+	c2.ers_mode = 2
+	for i in int(8.0 / DT):
+		c2.in_throttle = 1.0
+		c2.step(DT)
+	check(c2.battery < c2.battery_cap * 0.5, "Overtake leert Batterie: %.2f MJ übrig" % (c2.battery / 1.0e6))
+
+
+func test_lockup_without_abs() -> void:
+	var c := CarSim.new()
+	c.assists = {"abs": false, "tc": false, "auto_gear": true}
+	c.vx = 80.0 / 3.6
+	c.gear = 3
+	var locked := false
+	for i in 60:
+		c.in_brake = 1.0
+		c.step(DT)
+		locked = locked or c.lockup
+	check(locked, "Ohne ABS blockieren die Räder bei 80 km/h und Vollbremsung")
+
+
+func test_damage() -> void:
+	var c := CarSim.new()
+	c.apply_impact(20.0, "front")
+	check(c.damage.front_wing > 0.3 and not c.retired, "Frontaufprall 72 km/h beschädigt Frontflügel: %.2f" % c.damage.front_wing)
+	var c2 := CarSim.new()
+	c2.apply_impact(60.0, "side")
+	check(c2.retired, "Seitenaufprall 216 km/h führt zum Ausfall")
+
+
+func test_ai_lap(track_id: String) -> void:
+	var t0 := Time.get_ticks_msec()
+	var tr := Track.load_from("res://data/tracks/%s.json" % track_id)
+	var t_line := Time.get_ticks_msec() - t0
+	var c := CarSim.new()
+	var g := tr.grid_slot(0)
+	c.pos = g.pos
+	c.psi = g.psi
+	var ai := AIDriver.new(c, tr, {"pace": 100, "consistency": 100})
+	var t := 0.0
+	var max_off := 0.0
+	var max_lat := 0.0
+	var vmax := 0.0
+	var last_s := tr.progress(c.pos, tr.nearest(c.pos))
+	var laps := 0
+	var lap_start := 0.0
+	var lap_times := []
+	var idx := 0
+	var cpu0 := Time.get_ticks_usec()
+	var steps := 0
+	while t < 500.0 and laps < 3:
+		ai.update(DT, [c])
+		c.step(DT)
+		steps += 1
+		t += DT
+		idx = tr.nearest(c.pos, idx)
+		var off := absf(tr.lateral(c.pos, idx))
+		if t > 3.0:
+			max_off = max(max_off, off)
+		max_lat = max(max_lat, absf(c.lat_g))
+		vmax = max(vmax, c.speed())
+		var s := tr.progress(c.pos, idx)
+		if last_s > tr.length - 60.0 and s < 60.0:
+			lap_times.append(t - lap_start)
+			lap_start = t
+			laps += 1
+			c.new_lap()
+		last_s = s
+	var us_per_step: float = float(Time.get_ticks_usec() - cpu0) / max(steps, 1)
+	print("    %s: Länge %.0f m, Linie in %d ms, %.1f us pro Schritt (KI + Physik)" % [tr.name, tr.length, t_line, us_per_step])
+	var flying: float = lap_times[2] if lap_times.size() > 2 else -1.0
+	print("    Rundenzeiten: ", lap_times, " Vmax %.0f km/h, max %.1f g quer, Reifen %.0f/%.0f °C, Akku %.1f MJ" % [vmax * 3.6, max_lat, c.tire_temp[0], c.tire_temp[1], c.battery / 1.0e6])
+	check(laps >= 3, "%s: KI schafft 2 volle Runden (%d Linienüberquerungen)" % [tr.name, laps])
+	check(max_off < tr.width * 0.5 + 2.5, "%s: KI bleibt auf der Strecke, max Abstand %.1f m" % [tr.name, max_off])
+	check(max_lat > 2.5 and max_lat < 6.5, "%s: Querbeschleunigung %.1f g plausibel" % [tr.name, max_lat])
+	var v_avg := tr.length / flying if flying > 0 else 0.0
+	check(v_avg * 3.6 > 170.0 and v_avg * 3.6 < 260.0, "%s: Schnitt %.0f km/h in fliegender Runde %.2f s" % [tr.name, v_avg * 3.6, flying])
+
+
+func test_career_roundtrip() -> void:
+	var career = load("res://src/career/career.gd").new()
+	career.new_career("player")
+	var d: Dictionary = career.drivers[0]
+	d.name = "Testname Änderung"
+	d.pace = 91
+	career.save_to("user://test_save.json")
+	var c2 = load("res://src/career/career.gd").new()
+	var ok: bool = c2.load_from("user://test_save.json")
+	check(ok and c2.drivers[0].name == "Testname Änderung" and int(c2.drivers[0].pace) == 91, "Karriere speichern und laden inkl. Umlaute")
+	check(c2.teams.size() == 10 and c2.drivers.size() >= 20, "Standarddaten: %d Teams, %d Fahrer" % [c2.teams.size(), c2.drivers.size()])
+	career.free()
+	c2.free()
+
+
+func test_development() -> void:
+	var career = load("res://src/career/career.gd").new()
+	career.new_career("player")
+	var team: Dictionary = career.teams[0]
+	var before := float(team.car.aero)
+	var started: bool = career.start_project(team.id, "front_wing")
+	check(started, "Entwicklungsprojekt Frontflügel startet")
+	for i in 8:
+		career.advance_development()
+	var after := float(career.team_by_id(team.id).car.aero)
+	check(after > before, "Frontflügel Upgrade erhöht Aero Rating: %.1f auf %.1f" % [before, after])
+	var results := []
+	for d in career.drivers:
+		results.append({"driver": d.id, "finished": true})
+	career.apply_race_result(results)
+	check(career.round == 1 and int(career.drivers[0].points) == 25, "Punkte nach Rennen vergeben, Runde weitergezählt")
+	career.free()
