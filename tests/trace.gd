@@ -1,4 +1,6 @@
 extends SceneTree
+## Zeichnet eine KI Runde auf (Position, Tempo, Profil) nach user://trace.json, zum Debuggen von KI und Ideallinie.
+## godot --headless --path . --script res://tests/trace.gd -- porto_celeste
 func _initialize():
 	var tid := "inntalring"
 	for a in OS.get_cmdline_user_args(): tid = a

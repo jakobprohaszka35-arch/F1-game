@@ -22,6 +22,7 @@ var _rng := RandomNumberGenerator.new()
 var _int_err := 0.0
 var _lift := false
 var _stuck_t := 0.0
+var _follow_v := INF
 
 
 func _init(p_car: CarSim, p_track: Track, ratings: Dictionary, difficulty: float = 1.0) -> void:
@@ -88,6 +89,7 @@ func update(dt: float, others: Array) -> void:
 	# Neben der Linie gibt es weniger Platz, also etwas vorsichtiger
 	if line_err > 1.5:
 		vt *= clampf(1.0 - (line_err - 1.5) * 0.025, 0.8, 1.0)
+	vt = min(vt, max(_follow_v, 0.0))
 	var err := vt - v
 	_int_err = clampf(_int_err + err * dt, -5.0, 5.0)
 	if err > 0.8:
@@ -117,12 +119,13 @@ func update(dt: float, others: Array) -> void:
 func _handle_traffic(dt: float, others: Array, v: float) -> void:
 	_overtake_timer = max(_overtake_timer - dt, 0.0)
 	_lift = false
+	_follow_v = INF
 	var fwd := car.forward()
 	var closest := INF
 	var blocker: CarSim = null
 	for o in others:
 		var oc: CarSim = o
-		if oc == car:
+		if oc == car or oc.ghost_t > 0.0:
 			continue
 		var rel := oc.pos - car.pos
 		var along := rel.dot(fwd)
@@ -132,6 +135,10 @@ func _handle_traffic(dt: float, others: Array, v: float) -> void:
 			blocker = oc
 	if blocker != null:
 		var closing := v - blocker.speed()
+		# Hinterherfahren: Tempo an den Vordermann anpassen, Abstand halten.
+		# Ohne das fahren sich die Autos beim Anbremsen gegenseitig ins Heck.
+		var gap_want := 6.0 + v * 0.12
+		_follow_v = blocker.speed() + (closest - gap_want) * 0.6
 		if closing > 1.0 or closest < 12.0:
 			# Seite wählen, auf der mehr Platz ist, und ein paar Sekunden halten
 			if _overtake_timer <= 0.0:
@@ -163,4 +170,5 @@ func _check_recovery(dt: float, v: float) -> void:
 		car.vy = 0.0
 		car.r = 0.0
 		car.gear = 1
+		car.ghost_t = 4.0
 		idx = i

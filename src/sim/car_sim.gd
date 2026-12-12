@@ -84,6 +84,7 @@ var damage := {
 	"suspension": 0.0, "engine": 0.0, "gearbox": 0.0,
 }
 var retired := false
+var ghost_t := 0.0              # Sekunden ohne Kollision (nach Rückführung oder Ausfall)
 
 # --- Eingaben ---
 var in_steer := 0.0      # -1 rechts .. +1 links
@@ -284,6 +285,7 @@ func _auto_gearbox() -> void:
 # ---------------------------------------------------------------- Schritt
 
 func step(dt: float) -> void:
+	ghost_t = max(ghost_t - dt, 0.0)
 	if retired:
 		in_throttle = 0.0
 		in_brake = 0.6
@@ -483,12 +485,13 @@ func apply_impact(normal_speed: float, where: String, damage_scale: float = 1.0)
 	match where:
 		"front":
 			damage.front_wing = min(damage.front_wing + sev * 1.2, 1.0)
-			damage.suspension = min(damage.suspension + sev * 0.4, 1.0)
+			damage.suspension = min(damage.suspension + sev * 0.25, 1.0)
 		"rear":
 			damage.rear_wing = min(damage.rear_wing + sev * 1.0, 1.0)
 			damage.gearbox = min(damage.gearbox + sev * 0.3, 1.0)
 		_:
 			damage.floor = min(damage.floor + sev * 0.6, 1.0)
-			damage.suspension = min(damage.suspension + sev * 0.8, 1.0)
+			damage.suspension = min(damage.suspension + sev * 0.5, 1.0)
 	if damage.suspension >= 1.0 or normal_speed > 45.0 * max(damage_scale, 0.01):
 		retired = true
+		ghost_t = 1.0e9   # Ausgefallene Autos werden abgeschleppt, keine Hindernisse

@@ -1,0 +1,89 @@
+extends Node
+## Einstiegspunkt. Wechselt zwischen Menüs und Rennen. Jeder Screen ist
+## ein eigenes Script, das per go() geladen wird.
+
+var current: Node
+var theme: Theme
+
+
+func _ready() -> void:
+	theme = UI.theme()
+	if "--smoke" in OS.get_cmdline_user_args():
+		_smoke_test()
+		return
+	if "--shots" in OS.get_cmdline_user_args():
+		_screenshots()
+		return
+	go("menu")
+
+
+## Automatischer Durchlauf aller Screens plus ein kurzes Rennen mit 20 KI
+## Autos. Läuft in CI: godot --headless --fixed-fps 240 --path . -- --smoke
+func _smoke_test() -> void:
+	var t0 := Time.get_ticks_msec()
+	for s in ["menu", "new_career", "editor", "settings"]:
+		go(s)
+		await get_tree().process_frame
+		await get_tree().process_frame
+	Career.new_career("Smoke Test", "tidewater")
+	go("hub")
+	await get_tree().process_frame
+	go("race", {"mode": "career", "track": "porto_celeste", "laps": 1, "autopilot": true})
+	var frames := 0
+	while current != null and current.get("state") != null and frames < 240 * 200:
+		await get_tree().process_frame
+		frames += 1
+	var ok: bool = Career.round == 1 and Career.history.size() == 1
+	var res: Array = Career.history[0].results if ok else []
+	var winner: String = Career.driver_by_id(res[0].driver).get("name", "?") if ok else "-"
+	var dnf := 0
+	for r in res:
+		if not r.finished:
+			dnf += 1
+	print("SMOKE Rennen nach %d Frames, Sieger %s, %d Ausfälle, Laufzeit %d ms" % [frames, winner, dnf, Time.get_ticks_msec() - t0])
+	await get_tree().process_frame
+	go("results", {"results": res})
+	await get_tree().process_frame
+	print("SMOKE ", "OK" if ok else "FEHLER")
+	get_tree().quit(0 if ok else 1)
+
+
+func go(screen: String, args: Dictionary = {}) -> void:
+	if current:
+		current.queue_free()
+	var path: String = {
+		"menu": "res://src/ui/main_menu.gd",
+		"hub": "res://src/ui/career_hub.gd",
+		"editor": "res://src/ui/editor.gd",
+		"settings": "res://src/ui/settings_menu.gd",
+		"new_career": "res://src/ui/new_career.gd",
+		"results": "res://src/ui/results.gd",
+		"race": "res://src/race/race.gd",
+	}[screen]
+	current = load(path).new()
+	if current is Control:
+		current.theme = theme
+	if current.has_method("setup"):
+		current.setup(self, args)
+	add_child(current)
+
+
+## Screenshots für Doku und zum Prüfen der Optik (braucht echtes Rendering).
+func _screenshots() -> void:
+	DirAccess.make_dir_recursive_absolute("user://shots")
+	Career.new_career("Neuer Fahrer", "tidewater")
+	for s in ["menu", "hub", "editor"]:
+		go(s)
+		for i in 6:
+			await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png("user://shots/%s.png" % s)
+	go("race", {"mode": "career", "track": "inntalring", "laps": 3, "autopilot": true})
+	var marks := {60: "grid", 60 * 9: "start", 60 * 20: "race", 60 * 32: "race2"}
+	for f in range(1, 60 * 33):
+		await get_tree().process_frame
+		if marks.has(f):
+			get_viewport().get_texture().get_image().save_png("user://shots/%s.png" % marks[f])
+		if f == 60 * 28:
+			current.cam_mode = 1
+	print("Screenshots in ", ProjectSettings.globalize_path("user://shots"))
+	get_tree().quit()

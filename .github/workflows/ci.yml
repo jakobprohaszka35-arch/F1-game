@@ -1,0 +1,26 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  GODOT_VERSION: "4.7"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Godot laden
+        run: |
+          curl -sL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
+      - name: Projekt importieren
+        run: ./godot --headless --path . --editor --quit || true
+      - name: Physik, KI und Karriere Tests
+        run: ./godot --headless --path . --script res://tests/run_tests.gd
+      - name: Smoke Test (alle Screens plus Rennen mit 20 Autos)
+        run: ./godot --headless --fixed-fps 240 --path . -- --smoke

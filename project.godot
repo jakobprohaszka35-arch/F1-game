@@ -29,4 +29,6 @@ common/max_physics_steps_per_frame=12
 
 [rendering]
 
+environment/defaults/default_clear_color=Color(0.051, 0.059, 0.078, 1)
+
 anti_aliasing/quality/msaa_3d=2
