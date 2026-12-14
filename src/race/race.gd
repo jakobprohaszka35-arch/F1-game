@@ -28,6 +28,8 @@ var lbl_tower: Label
 var lbl_dash: Label
 var lbl_info: Label
 var lbl_center: Label
+var lights_box: HBoxContainer
+var start_lights: Array = []   # fünf runde Panels, gezeichnet statt Schriftzeichen
 var bar_ers: ProgressBar
 var bar_rpm: ProgressBar
 var bar_ffb: ProgressBar
@@ -419,6 +421,26 @@ func _build_hud() -> void:
 	lbl_center.offset_left = -300
 	lbl_center.custom_minimum_size.x = 600
 	lbl_center.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# Startampel als echte Flächen. Zeichen wie ● fehlen in der Browser Schrift.
+	var lights := HBoxContainer.new()
+	lights_box = lights
+	lights.add_theme_constant_override("separation", 18)
+	lights.anchor_left = 0.5
+	lights.anchor_right = 0.5
+	lights.offset_left = -170
+	lights.offset_top = 24
+	root.add_child(lights)
+	for k in 5:
+		var lamp := Panel.new()
+		lamp.custom_minimum_size = Vector2(50, 50)
+		var sb := StyleBoxFlat.new()
+		sb.set_corner_radius_all(25)
+		sb.bg_color = Color("#2a2a2a")
+		sb.border_color = Color("#111111")
+		sb.set_border_width_all(4)
+		lamp.add_theme_stylebox_override("panel", sb)
+		lights.add_child(lamp)
+		start_lights.append(sb)
 	pause_panel = PanelContainer.new()
 	pause_panel.set_anchors_preset(Control.PRESET_CENTER)
 	pause_panel.visible = false
@@ -497,11 +519,18 @@ func _update_hud(dt: float) -> void:
 		lbl_info.text += "\nAUSGEFALLEN"
 	if state == "countdown":
 		var n := clampi(5 - int(countdown / 0.8), 0, 5)
-		lbl_center.text = "● ".repeat(n) + "○ ".repeat(5 - n)
+		for k in 5:
+			start_lights[k].bg_color = Color("#e10600") if k < n else Color("#2a2a2a")
+		lbl_center.text = ""
 	elif race_time < 1.5 and mode == "career":
 		lbl_center.text = "LOS!"
 	else:
 		lbl_center.text = ""
+	# Lichter gehen aus (Start), danach Ampel ausblenden
+	if state != "countdown" and lights_box.visible:
+		for sb in start_lights:
+			sb.bg_color = Color("#2a2a2a")
+		lights_box.visible = race_time < 1.5
 	_tower_t -= dt
 	if _tower_t <= 0.0 and mode == "career":
 		_tower_t = 0.25
