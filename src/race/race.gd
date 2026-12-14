@@ -36,6 +36,9 @@ var bar_ffb: ProgressBar
 var pause_panel: PanelContainer
 var track_mesh: TrackMesh
 var scenery: TrackScenery
+var pit: PitLane
+var rng := RandomNumberGenerator.new()
+const MANDATORY_STOP_LAPS := 8   # ab so vielen Runden gilt: zwei Mischungen Pflicht
 var _tower_t := 0.0
 var perf_phys_ms := 0.0      # gleitender Mittelwert, für ?demo im Browser
 var perf_proc_ms := 0.0
@@ -53,6 +56,11 @@ func _ready() -> void:
 	damage_scale = Settings.damage_scale()
 	_environment()
 	track = Track.load_from("res://data/tracks/%s.json" % track_id)
+	rng.randomize()
+	var team_ids := []
+	for tm in Career.teams:
+		team_ids.append(tm.id)
+	pit = PitLane.new(track, team_ids)
 	_spawn_cars()
 	var line_profile := track.speed_profile(player.car, 1.0)
 	track_mesh = TrackMesh.new()
@@ -62,7 +70,7 @@ func _ready() -> void:
 	var team_cols := []
 	for tm in Career.teams:
 		team_cols.append(Color(tm.colors.primary))
-	scenery.build(track, team_cols)
+	scenery.build(track, team_cols, pit, team_ids)
 	add_child(scenery)
 	for e in entries:
 		add_child(e.visual)
@@ -145,8 +153,18 @@ func _spawn_cars() -> void:
 			"driver": d, "team": team, "car": car, "visual": vis, "ai": null,
 			"idx": g.index, "lap": 0, "lap_start": 0.0, "last": 0.0, "best": 0.0,
 			"prev_s": track.progress(car.pos, g.index), "dist": track.progress(car.pos, g.index) - track.length, "finished": false,
-			"finish_time": 0.0, "player": is_player,
+			"finish_time": 0.0, "player": is_player, "pit": pit.new_state(), "pit_plan": 0,
+			"penalty": 0.0,
 		}
+		# Startreifen: Spieler laut Setup, KI meist Medium, manche Soft
+		car.compound = Career.setups.get(track_id, {}).get("start_compound", "medium") if is_player \
+			else ("soft" if rng.randf() < 0.3 else "medium")
+		e.pit.compounds_used = [car.compound]
+		if vis.has_method("set_tyre_compound"):
+			vis.set_tyre_compound(car.compound)
+		# KI plant bei langen Rennen einen Stopp zwischen 35 und 60 % der Distanz
+		if mode == "career" and laps >= MANDATORY_STOP_LAPS:
+			e.pit_plan = int(round(laps * rng.randf_range(0.35, 0.6)))
 		if is_player:
 			car.assists = Settings.data.assists.duplicate()
 			input = PlayerInput.new(car)
@@ -179,6 +197,10 @@ func _sim_step(dt: float) -> void:
 	if not autopilot:
 		input.update(dt)
 	for e in entries:
+		if e.ai and not e.player and mode == "career" and state == "racing":
+			if PitLane.ai_wants_stop(e.car, e.pit, e.lap, laps, e.pit_plan):
+				e.pit.requested = true
+				e.pit.compound = "hard" if laps - e.lap > laps * 0.45 else "medium"
 		if e.ai and not e.finished:
 			e.ai.update(dt, cars)
 		elif e.ai and e.finished:
@@ -188,6 +210,15 @@ func _sim_step(dt: float) -> void:
 			e.car.in_throttle = 0.0
 			e.car.in_brake = 1.0
 	for e in entries:
+		var team_id: String = e.team.get("id", "")
+		if state != "countdown" and pit.update(e.pit, e.car, team_id, dt, rng):
+			# Boxengasse führt das Auto, nur Position auf der Strecke nachführen
+			e.idx = track.nearest(e.car.pos, e.idx)
+			e.car.track_s = track.progress(e.car.pos, e.idx)
+			e.car.track_lat = track.lateral(e.car.pos, e.idx)
+			if e.pit.state == "out" and e.pit.timer <= 0.0 and e.visual.has_method("set_tyre_compound"):
+				e.visual.set_tyre_compound(e.car.compound)
+			continue
 		e.car.step(dt)
 		_surface_and_walls(e)
 	_car_collisions()
@@ -297,6 +328,10 @@ func _lap_logic(e: Dictionary) -> void:
 		if mode == "career" and e.lap > laps and not e.finished:
 			e.finished = true
 			e.finish_time = race_time
+			# Zwei Mischungen sind Pflicht, sonst 30 s Zeitstrafe
+			if laps >= MANDATORY_STOP_LAPS and e.pit.compounds_used.size() < 2:
+				e.penalty = 30.0
+				e.finish_time += e.penalty
 			finish_order.append(e)
 			if leader_finish_time < 0.0:
 				leader_finish_time = race_time
@@ -348,6 +383,8 @@ func _finish_race() -> void:
 			"finished": not e.car.retired,
 			"time": e.finish_time if e.finished else 0.0,
 			"best_lap": e.best,
+			"stops": e.pit.stops,
+			"penalty": e.penalty,
 		})
 	Career.apply_race_result(results)
 	main.go("results", {"results": results})
@@ -368,6 +405,8 @@ func _process(dt: float) -> void:
 func _frame_update(dt: float) -> void:
 	if Input.is_action_just_pressed("camera"):
 		cam_mode = (cam_mode + 1) % 2
+	if Input.is_action_just_pressed("pit") and mode == "career" and player.pit.state == "none":
+		player.pit.requested = not player.pit.requested
 	if Input.is_action_just_pressed("racing_line") and track_mesh.line_node:
 		track_mesh.line_node.visible = not track_mesh.line_node.visible
 	for e in entries:
@@ -479,6 +518,11 @@ func _build_hud() -> void:
 	pv.add_child(UI.label("Pause", 30))
 	pv.add_child(UI.button("Weiter", _toggle_pause))
 	if mode == "career":
+		var tyre_opt := OptionButton.new()
+		for c in ["Reifen beim Stopp: automatisch", "Soft", "Medium", "Hart"]:
+			tyre_opt.add_item(c)
+		tyre_opt.item_selected.connect(func(i): player.pit.compound = ["", "soft", "medium", "hard"][i])
+		pv.add_child(tyre_opt)
 		pv.add_child(UI.button("Aufgeben (Ausfall)", func():
 			player.car.retired = true
 			_toggle_pause()))
@@ -491,7 +535,7 @@ func _build_hud() -> void:
 			_finish_quali()))
 	else:
 		pv.add_child(UI.button("Zurück zum Menü", func(): main.go("hub" if Career.active else "menu")))
-	pv.add_child(UI.label("Steuerung: WASD oder Pfeile, Q/E schalten, 1/2/3 ERS Modus,\nC Kamera, L Ideallinie, Esc Pause", 14, UI.MUTED))
+	pv.add_child(UI.label("Steuerung: WASD oder Pfeile, Q/E schalten, 1/2/3 ERS Modus,\nC Kamera, L Ideallinie, P Boxenstopp, Esc Pause", 14, UI.MUTED))
 
 
 func _hud_label(parent: Control, pos: Vector2, size: int) -> Label:
@@ -548,6 +592,21 @@ func _update_hud(dt: float) -> void:
 		UI.fmt_time(player.last), UI.fmt_time(player.best),
 		", ".join(dmg) if dmg.size() > 0 else "keiner",
 		" ".join(assists), "BLOCKIERT " if car.lockup else "", "DURCHDREHEN" if car.wheelspin else ""]
+	if mode == "career":
+		var names := {"soft": "Soft", "medium": "Medium", "hard": "Hart"}
+		var pp: Dictionary = player.pit
+		var next_c: String = pp.compound if pp.compound != "" else PitLane.next_compound(car.compound)
+		match pp.state:
+			"none":
+				lbl_info.text += "\nBox: %s" % ("ANGEFORDERT, nächste Einfahrt (%s)" % names.get(next_c, next_c) if pp.requested else "P drücken für Boxenstopp")
+			"in":
+				lbl_info.text += "\nBOXENGASSE  Limiter 80 km/h"
+			"stop":
+				lbl_info.text += "\nSTOPP  %.1f s" % maxf(pp.timer, 0.0)
+			"out":
+				lbl_info.text += "\nBoxenausfahrt  neue Reifen %s" % names.get(car.compound, car.compound)
+		if laps >= MANDATORY_STOP_LAPS and pp.compounds_used.size() < 2:
+			lbl_info.text += "   (Pflichtstopp offen)"
 	if car.retired:
 		lbl_info.text += "\nAUSGEFALLEN"
 	if state == "countdown":

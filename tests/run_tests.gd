@@ -24,6 +24,7 @@ func _initialize() -> void:
 	test_ai_brakes_for_stopped_car()
 	test_setup()
 	test_quali()
+	test_pit_stop()
 	print("== %d bestanden, %d fehlgeschlagen ==" % [passed, failed])
 	quit(1 if failed > 0 else 0)
 
@@ -342,3 +343,38 @@ func test_quali() -> void:
 	print("    Qualifying: ", res)
 	check(res[0].driver == "p" and res[1].driver == "a" and res[2].driver == "b", "Qualifying: gefahrene Zeit zählt, starkes Team vor schwachem")
 	check(res[2].time - res[1].time > 0.5, "Qualifying: Abstand stark zu schwach %.2f s" % (res[2].time - res[1].time))
+
+
+## Boxenstopp: Einfahrt, Stopp, neue Reifen, Ausfahrt am Streckenrand
+func test_pit_stop() -> void:
+	var t := Track.load_from("res://data/tracks/porto_celeste.json")
+	var pit := PitLane.new(t, ["aurora"])
+	var car := CarSim.new()
+	car.compound = "medium"
+	car.tire_wear = [0.5, 0.6]
+	car.damage.front_wing = 0.5
+	var p := pit.new_state()
+	p.requested = true
+	p.compound = "hard"
+	var i := t.index_at(pit.entry_s + 5.0)
+	car.pos = t.center[i]
+	car.track_s = t.progress(car.pos, i)
+	car.vx = 60.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var time := 0.0
+	var stopped := false
+	while time < 120.0:
+		var busy := pit.update(p, car, "aurora", DT, rng)
+		if p.state == "stop":
+			stopped = true
+		if not busy:
+			break
+		time += DT
+	var j := t.nearest(car.pos)
+	var lat := t.lateral(car.pos, j)
+	print("    Boxengasse %.0f m in %.1f s, Standzeit %.1f s" % [pit.length, time, p.stop_time])
+	check(stopped and p.stops == 1 and car.compound == "hard" and car.tire_wear[0] == 0.0, "Boxenstopp: hält an, neue harte Reifen")
+	check(car.damage.front_wing == 0.0 and p.stop_time > 8.0, "Boxenstopp: Frontflügel getauscht, kostet Zeit (%.1f s)" % p.stop_time)
+	check(absf(lat) <= t.width * 0.5 and absf(t.progress(car.pos, j) - pit.exit_s) < 15.0, "Boxenstopp: Rückkehr auf die Strecke bei der Ausfahrt")
+	check(time > pit.length / PitLane.SPEED and time < pit.length / PitLane.SPEED + 25.0, "Boxenstopp: Zeit in der Gasse plausibel (%.1f s)" % time)

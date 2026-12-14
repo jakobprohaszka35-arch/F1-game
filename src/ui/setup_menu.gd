@@ -8,6 +8,8 @@ var cfg: CarSetup
 var _info: Label
 var _base: CarSim
 var _fields := {}
+var start_compound := "medium"
+const COMPOUNDS := ["soft", "medium", "hard"]
 
 const CAPTIONS := {
 	"front_wing": ["Frontflügel", "Mehr Flügel: Auto lenkt besser ein, Heck wird nervöser."],
@@ -42,6 +44,13 @@ func _ready() -> void:
 		var hint := UI.label(CAPTIONS[k][1], 13, UI.MUTED)
 		hint.autowrap_mode = TextServer.AUTOWRAP_WORD
 		form.add_child(hint)
+	start_compound = Career.setups.get(track_id, {}).get("start_compound", "medium")
+	var tyre := OptionButton.new()
+	for c in ["Soft (schnell, baut schnell ab)", "Medium", "Hart (langsam, hält lange)"]:
+		tyre.add_item(c)
+	tyre.select(COMPOUNDS.find(start_compound))
+	tyre.item_selected.connect(func(i): start_compound = COMPOUNDS[i])
+	UI.row(form, "Startreifen", tyre)
 	var right := UI.panel(cols, false)
 	right.custom_minimum_size.x = 420
 	right.add_child(UI.label("Wirkung", 22))
@@ -74,5 +83,6 @@ func _reset() -> void:
 
 func _save() -> void:
 	Career.store_setup(track_id, cfg)
+	Career.setups[track_id]["start_compound"] = start_compound
 	Career.save_to()
 	main.go("hub")

@@ -53,12 +53,18 @@ func _smoke_test() -> void:
 	go("setup")
 	await get_tree().process_frame
 	go("race", {"mode": "career", "track": "porto_celeste", "laps": 1, "autopilot": true})
+	await get_tree().process_frame
+	current.player.pit.requested = true   # Spieler fährt am Ende der Runde durch die Box
 	var frames := 0
 	while current != null and current.get("state") != null and frames < 240 * 200:
 		await get_tree().process_frame
 		frames += 1
 	var ok: bool = Career.round == 1 and Career.history.size() == 1
 	var res: Array = Career.history[0].results if ok else []
+	for r in res:
+		if r.driver == Career.player_driver_id:
+			print("SMOKE Spieler Boxenstopps: %d" % int(r.get("stops", 0)))
+			ok = ok and int(r.get("stops", 0)) == 1
 	var winner: String = Career.driver_by_id(res[0].driver).get("name", "?") if ok else "-"
 	var dnf := 0
 	for r in res:

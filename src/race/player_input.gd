@@ -19,7 +19,7 @@ static func _ensure_actions() -> void:
 		"throttle": [KEY_W, KEY_UP], "brake": [KEY_S, KEY_DOWN],
 		"gear_up": [KEY_E], "gear_down": [KEY_Q],
 		"ers_charge": [KEY_1], "ers_balanced": [KEY_2], "ers_overtake": [KEY_3],
-		"camera": [KEY_C], "racing_line": [KEY_L], "pause": [KEY_ESCAPE],
+		"camera": [KEY_C], "racing_line": [KEY_L], "pause": [KEY_ESCAPE], "pit": [KEY_P],
 	}
 	for action in map:
 		if InputMap.has_action(action):
@@ -30,7 +30,7 @@ static func _ensure_actions() -> void:
 			ev.physical_keycode = k
 			InputMap.action_add_event(action, ev)
 	# Pad Tasten für Schalten
-	for pair in [["gear_up", JOY_BUTTON_A], ["gear_down", JOY_BUTTON_X], ["camera", JOY_BUTTON_Y]]:
+	for pair in [["gear_up", JOY_BUTTON_A], ["gear_down", JOY_BUTTON_X], ["camera", JOY_BUTTON_Y], ["pit", JOY_BUTTON_BACK]]:
 		var jb := InputEventJoypadButton.new()
 		jb.button_index = pair[1]
 		InputMap.action_add_event(pair[0], jb)

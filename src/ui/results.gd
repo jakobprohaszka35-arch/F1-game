@@ -29,6 +29,10 @@ func _ready() -> void:
 			extra = "Ausfall"
 		elif r.has("time"):
 			extra = UI.fmt_time(r.time) + "   Beste " + UI.fmt_time(r.get("best_lap", 0.0))
+			if int(r.get("stops", 0)) > 0:
+				extra += "   %d Stopp" % int(r.stops)
+			if float(r.get("penalty", 0.0)) > 0.0:
+				extra += "   +%d s Strafe" % int(r.penalty)
 		var pt := "+%d" % pts[i] if i < pts.size() and r.get("finished", true) and not quali else ""
 		if quali:
 			var gap: float = r.time - results[0].time
