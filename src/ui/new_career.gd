@@ -14,10 +14,10 @@ func setup(m: Node, _args: Dictionary) -> void:
 
 func _ready() -> void:
 	var v := UI.screen(self)
-	v.add_child(UI.title("Neue Karriere"))
+	v.add_child(UI.title("New career"))
 	var p := UI.panel(v, false)
-	_name = UI.row(p, "Dein Fahrername", LineEdit.new())
-	_name.text = "Neuer Fahrer"
+	_name = UI.row(p, "Your driver name", LineEdit.new())
+	_name.text = "New driver"
 	_team = UI.row(p, "Team", OptionButton.new())
 	# Teams aus Mods oder Standarddaten
 	var tmp = load("res://src/career/career.gd").new()
@@ -27,14 +27,14 @@ func _ready() -> void:
 		_ids.append(t.id)
 	tmp.free()
 	_team.select(_ids.size() - 1)
-	p.add_child(UI.label("Tipp: Hintere Teams bekommen mehr Windkanal Zeit. Aufholen über die Entwicklung ist der Kern der Karriere.", 15, UI.MUTED))
+	p.add_child(UI.label("Tip: teams further back get more wind tunnel time. Catching up through development is the heart of the career.", 15, UI.MUTED))
 	var h := UI.hbox(v)
-	h.add_child(UI.button("Zurück", func(): main.go("menu"), 160))
-	h.add_child(UI.button("Karriere starten", _start))
+	h.add_child(UI.button("Back", func(): main.go("menu"), 160))
+	h.add_child(UI.button("Start career", _start))
 
 
 func _start() -> void:
 	var n := _name.text.strip_edges()
-	Career.new_career(n if n != "" else "Spieler", _ids[_team.selected])
+	Career.new_career(n if n != "" else "Player", _ids[_team.selected])
 	Career.save_to()
 	main.go("hub")

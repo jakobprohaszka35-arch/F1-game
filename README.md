@@ -25,6 +25,14 @@ godot --headless --fixed-fps 240 --path . -- --smoke
 
 Der erste Befehl prüft Physik, KI und Karriere (Topspeed, 0 auf 100, Bremsweg, ERS, Schaden, KI Runden auf beiden Strecken, Speichern und Laden). Der zweite klickt sich durch alle Menüs und fährt ein Rennen mit 20 Autos. `tests/skidpad.gd` misst die Querbeschleunigung, falls man am Reifenmodell schraubt.
 
+Wer Physik, KI, `data/car_base.json` oder eine Strecke ändert, muss die Qualifying Referenzrunden neu rechnen, sonst schlägt ein Test fehl:
+
+```
+godot --headless --path . -- --gen-ref
+```
+
+Das schreibt `data/ref_laps.json`. Ohne diese Datei rechnet das Spiel die Runde beim Rennstart selbst, das kostet im Browser ein paar Sekunden.
+
 ## Release und Auto Update
 
 Eine neue Version geht so raus:

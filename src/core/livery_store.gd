@@ -52,7 +52,7 @@ static func load_glb(path: String) -> PackedScene:
 	var doc := GLTFDocument.new()
 	var state := GLTFState.new()
 	if doc.append_from_file(path, state) != OK:
-		push_warning("Mod Modell nicht lesbar: " + path)
+		push_warning("Mod model unreadable: " + path)
 		return null
 	var root := doc.generate_scene(state)
 	if root == null:
@@ -80,7 +80,7 @@ static func _texture(path: String) -> Texture2D:
 			img.generate_mipmaps()
 			tex = ImageTexture.create_from_image(img)
 		else:
-			push_warning("Mod Textur nicht lesbar: " + path)
+			push_warning("Mod texture unreadable: " + path)
 	_cache[path] = tex
 	return tex
 
@@ -104,20 +104,20 @@ static func prepare_mod_folder(team_ids: Array, driver_ids: Array) -> String:
 		var tex := load(TEMPLATES[name]) as Texture2D
 		if tex:
 			tex.get_image().save_png(dst)
-	var readme := FileAccess.open(ROOT + "/LIESMICH.txt", FileAccess.WRITE)
+	var readme := FileAccess.open(ROOT + "/README.txt", FileAccess.WRITE)
 	if readme:
 		readme.store_string(README)
 	return ProjectSettings.globalize_path(ROOT)
 
 
-const README := """Apex Karriere Mods
+const README := """Apex Career mods
 
-Lackierung: cars/<team>/livery.png (2048 x 2048). Male über templates/car_livery_template.png,
-  blau = Hauptfarbe, orange = Zweitfarbe, grün = Akzent. Speichern als PNG.
-Helm: drivers/<fahrer>/helmet.png, Vorlage templates/helmet_template.png.
-Eigenes Automodell: cars/<team>/model.glb. Vorne ist +X, oben +Y, Ursprung zwischen den Achsen
-  am Boden, Karosserie Material "livery", Räder Wheel_FL, Wheel_FR, Wheel_RL, Wheel_RR.
-Teams und Fahrer: teams.json und drivers.json speichert der Editor im Spiel hier hinein.
+Livery: cars/<team>/livery.png (2048 x 2048). Paint over templates/car_livery_template.png,
+  blue = primary colour, orange = secondary, green = accent. Save as PNG.
+Helmet: drivers/<driver>/helmet.png, template templates/helmet_template.png.
+Custom car model: cars/<team>/model.glb. Front is +X, up is +Y, origin between the axles
+  on the ground, body material "livery", wheels Wheel_FL, Wheel_FR, Wheel_RL, Wheel_RR.
+Teams and drivers: the in-game editor saves teams.json and drivers.json in here.
 
-Nach dem Ablegen das Spiel neu starten oder im Editor auf "Mods neu laden" klicken.
+After adding files restart the game or click "Reload mods" in the editor.
 """

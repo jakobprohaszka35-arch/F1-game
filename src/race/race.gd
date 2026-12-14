@@ -17,6 +17,8 @@ var race_time := 0.0
 var finish_order: Array = []
 var leader_finish_time := -1.0
 var paused := false
+## Hinter dem Ladebild: Grafik läuft, Simulation noch nicht
+var hold := false
 var cam_mode := 0
 var damage_scale := 1.0
 var autopilot := false       # Spielerauto fährt mit KI (Smoke Test, später Demo)
@@ -52,7 +54,12 @@ func setup(m: Node, args: Dictionary) -> void:
 	autopilot = args.get("autopilot", false)
 
 
+var _t_ready := 0
+var _first_frames := 0
+
+
 func _ready() -> void:
+	_t_ready = Time.get_ticks_msec()
 	damage_scale = Settings.damage_scale()
 	_environment()
 	track = Track.load_from("res://data/tracks/%s.json" % track_id)
@@ -83,6 +90,7 @@ func _ready() -> void:
 	if mode == "test" or mode == "quali":
 		state = "racing"
 		countdown = 0.0
+	print("LOAD race built in %d ms" % (Time.get_ticks_msec() - _t_ready))
 
 
 func _environment() -> void:
@@ -121,7 +129,7 @@ func _spawn_cars() -> void:
 	else:
 		var pd := Career.player_driver() if Career.active else {}
 		if pd.is_empty():
-			pd = {"id": "test", "name": "Testfahrer", "number": 1, "team": "aurora", "is_player": true}
+			pd = {"id": "test", "name": "Test driver", "number": 1, "team": "aurora", "is_player": true}
 		roster = [pd]
 
 	var diff := float(Settings.data.ai_difficulty) / 100.0
@@ -129,7 +137,7 @@ func _spawn_cars() -> void:
 		var d: Dictionary = roster[slot]
 		var team: Dictionary = Career.team_by_id(d.team) if Career.teams.size() > 0 else {}
 		if team.is_empty():
-			team = {"name": "Testteam", "colors": {"primary": "#e10600", "secondary": "#111111", "accent": "#ffffff"}, "car": {"aero": 80, "power": 80, "chassis": 80, "reliability": 80}}
+			team = {"name": "Test team", "colors": {"primary": "#e10600", "secondary": "#111111", "accent": "#ffffff"}, "car": {"aero": 80, "power": 80, "chassis": 80, "reliability": 80}}
 		var car := CarSim.new(base, team.car)
 		var g := track.grid_slot(slot)
 		if mode == "quali":
@@ -179,7 +187,7 @@ func _spawn_cars() -> void:
 # ------------------------------------------------------------ Simulation
 
 func _physics_process(dt: float) -> void:
-	if paused:
+	if paused or hold:
 		return
 	var t0 := Time.get_ticks_usec()
 	_sim_step(dt)
@@ -260,7 +268,7 @@ func _surface_and_walls(e: Dictionary) -> void:
 			car.set_velocity_world(v)
 			var where := "front" if car.forward().dot(n_out) > 0.6 else "side"
 			car.apply_impact(vn, where, damage_scale)
-			_log_hit(car, "Mauer " + where, vn)
+			_log_hit(car, "Wall " + where, vn)
 
 
 ## Zwei Kreise pro Auto (vorne, hinten). Grob, aber reicht für
@@ -298,8 +306,8 @@ func _car_collisions() -> void:
 							b.set_velocity_world(vb + imp)
 							a.apply_impact(rel, "front" if ca > 0 else "rear", damage_scale)
 							b.apply_impact(rel, "front" if cb > 0 else "rear", damage_scale)
-							_log_hit(a, "Auto", rel)
-							_log_hit(b, "Auto", rel)
+							_log_hit(a, "Car", rel)
+							_log_hit(b, "Car", rel)
 
 
 ## Mit --impacts werden harte Treffer ausgegeben, zum Tunen der KI.
@@ -400,6 +408,9 @@ func _process(dt: float) -> void:
 		_toggle_pause()
 	if paused:
 		return
+	if _first_frames < 3:
+		_first_frames += 1
+		print("LOAD frame %d after %d ms" % [_first_frames, Time.get_ticks_msec() - _t_ready])
 	var t0 := Time.get_ticks_usec()
 	_frame_update(dt)
 	perf_proc_ms = lerpf(perf_proc_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)
@@ -519,26 +530,26 @@ func _build_hud() -> void:
 	var pv := VBoxContainer.new()
 	pause_panel.add_child(pv)
 	pv.add_child(UI.label("Pause", 30))
-	pv.add_child(UI.button("Weiter", _toggle_pause))
+	pv.add_child(UI.button("Continue", _toggle_pause))
 	if mode == "career":
 		var tyre_opt := OptionButton.new()
-		for c in ["Reifen beim Stopp: automatisch", "Soft", "Medium", "Hart"]:
+		for c in ["Tyres at stop: automatic", "Soft", "Medium", "Hard"]:
 			tyre_opt.add_item(c)
 		tyre_opt.item_selected.connect(func(i): player.pit.compound = ["", "soft", "medium", "hard"][i])
 		pv.add_child(tyre_opt)
-		pv.add_child(UI.button("Aufgeben (Ausfall)", func():
+		pv.add_child(UI.button("Retire (DNF)", func():
 			player.car.retired = true
 			_toggle_pause()))
-		pv.add_child(UI.button("Rennen hier beenden (Stand zählt)", func():
+		pv.add_child(UI.button("End race here (current order counts)", func():
 			_toggle_pause()
 			_finish_race()))
 	elif mode == "quali":
-		pv.add_child(UI.button("Qualifying beenden (beste Runde zählt)", func():
+		pv.add_child(UI.button("End qualifying (best lap counts)", func():
 			_toggle_pause()
 			_finish_quali()))
 	else:
-		pv.add_child(UI.button("Zurück zum Menü", func(): main.go("hub" if Career.active else "menu")))
-	pv.add_child(UI.label("Steuerung: WASD oder Pfeile, Q/E schalten, 1/2/3 ERS Modus,\nC Kamera, L Ideallinie, P Boxenstopp, Esc Pause", 14, UI.MUTED))
+		pv.add_child(UI.button("Back to menu", func(): main.go("hub" if Career.active else "menu")))
+	pv.add_child(UI.label("Controls: WASD or arrows, Q/E shift, 1/2/3 ERS mode,\nC camera, L racing line, P pit stop, Esc pause", 14, UI.MUTED))
 
 
 func _hud_label(parent: Control, pos: Vector2, size: int) -> Label:
@@ -573,10 +584,10 @@ func _update_hud(dt: float) -> void:
 	var sorted := _sorted()
 	var pos := sorted.find(player) + 1
 	if mode == "career":
-		lbl_top.text = "P%d / %d     Runde %d / %d     %s" % [pos, entries.size(), clampi(player.lap, 1, laps), laps, UI.fmt_time(race_time)]
+		lbl_top.text = "P%d / %d     Lap %d / %d     %s" % [pos, entries.size(), clampi(player.lap, 1, laps), laps, UI.fmt_time(race_time)]
 	else:
-		lbl_top.text = "Testfahrt  %s     Runde %d     %s" % [track.name, max(player.lap, 1), UI.fmt_time(race_time - player.lap_start)]
-	var ers_names := ["LADEN", "BALANCED", "OVERTAKE"]
+		lbl_top.text = "Test drive  %s     Lap %d     %s" % [track.name, max(player.lap, 1), UI.fmt_time(race_time - player.lap_start)]
+	var ers_names := ["HARVEST", "BALANCED", "OVERTAKE"]
 	lbl_dash.text = "%d km/h   %s" % [int(car.speed() * 3.6), str(car.gear) if car.vx > 0.5 else "N"]
 	bar_rpm.value = (car.rpm - car.rpm_idle) / (car.rpm_max - car.rpm_idle) * 100.0
 	bar_ers.value = car.battery / car.battery_cap * 100.0
@@ -589,29 +600,29 @@ func _update_hud(dt: float) -> void:
 	for k in ["abs", "tc", "auto_gear"]:
 		if car.assists.get(k, false):
 			assists.append(k.to_upper())
-	lbl_info.text = "ERS %s  %.1f MJ  (geladen %.1f / %.1f MJ)\nReifen %s  vorne %d°C  hinten %d°C  Verschleiß %d%% / %d%%\nLetzte %s   Beste %s\nSchaden: %s\nHilfen: %s   %s%s" % [
+	lbl_info.text = "ERS %s  %.1f MJ  (harvested %.1f / %.1f MJ)\nTyres %s  front %d°C  rear %d°C  wear %d%% / %d%%\nLast %s   Best %s\nDamage: %s\nAssists: %s   %s%s" % [
 		ers_names[car.ers_mode], car.battery / 1e6, car.harvested_lap / 1e6, car.harvest_limit / 1e6,
 		car.compound, int(car.tire_temp[0]), int(car.tire_temp[1]), int(car.tire_wear[0] * 100), int(car.tire_wear[1] * 100),
 		UI.fmt_time(player.last), UI.fmt_time(player.best),
-		", ".join(dmg) if dmg.size() > 0 else "keiner",
-		" ".join(assists), "BLOCKIERT " if car.lockup else "", "DURCHDREHEN" if car.wheelspin else ""]
+		", ".join(dmg) if dmg.size() > 0 else "none",
+		" ".join(assists), "LOCKUP " if car.lockup else "", "WHEELSPIN" if car.wheelspin else ""]
 	if mode == "career":
-		var names := {"soft": "Soft", "medium": "Medium", "hard": "Hart"}
+		var names := {"soft": "Soft", "medium": "Medium", "hard": "Hard"}
 		var pp: Dictionary = player.pit
 		var next_c: String = pp.compound if pp.compound != "" else PitLane.next_compound(car.compound)
 		match pp.state:
 			"none":
-				lbl_info.text += "\nBox: %s" % ("ANGEFORDERT, nächste Einfahrt (%s)" % names.get(next_c, next_c) if pp.requested else "P drücken für Boxenstopp")
+				lbl_info.text += "\nPit: %s" % ("REQUESTED, next entry (%s)" % names.get(next_c, next_c) if pp.requested else "Press P to pit")
 			"in":
-				lbl_info.text += "\nBOXENGASSE  Limiter 80 km/h"
+				lbl_info.text += "\nPIT LANE  limiter 80 km/h"
 			"stop":
-				lbl_info.text += "\nSTOPP  %.1f s" % maxf(pp.timer, 0.0)
+				lbl_info.text += "\nSTOP  %.1f s" % maxf(pp.timer, 0.0)
 			"out":
-				lbl_info.text += "\nBoxenausfahrt  neue Reifen %s" % names.get(car.compound, car.compound)
+				lbl_info.text += "\nPit exit  new tyres %s" % names.get(car.compound, car.compound)
 		if laps >= MANDATORY_STOP_LAPS and pp.compounds_used.size() < 2:
-			lbl_info.text += "   (Pflichtstopp offen)"
+			lbl_info.text += "   (mandatory stop pending)"
 	if car.retired:
-		lbl_info.text += "\nAUSGEFALLEN"
+		lbl_info.text += "\nRETIRED"
 	if state == "countdown":
 		var n := clampi(5 - int(countdown / 0.8), 0, 5)
 		for k in 5:
@@ -619,7 +630,7 @@ func _update_hud(dt: float) -> void:
 		scenery.set_start_lights(n)
 		lbl_center.text = ""
 	elif race_time < 1.5 and mode == "career":
-		lbl_center.text = "LOS!"
+		lbl_center.text = "GO!"
 	else:
 		lbl_center.text = ""
 	# Lichter gehen aus (Start), danach Ampel ausblenden
@@ -639,7 +650,7 @@ func _update_hud(dt: float) -> void:
 			var gap := ""
 			if i > 0:
 				var dd: float = sorted[0].dist - e.dist
-				gap = "+%.1f s" % (dd / max(e.car.speed(), 30.0)) if not e.finished else "Ziel"
+				gap = "+%.1f s" % (dd / max(e.car.speed(), 30.0)) if not e.finished else "Finished"
 			var mark := ">" if e == player else " "
 			var nm: String = e.driver.name
 			lines.append("%s%2d %-3s %-18s %s%s" % [mark, i + 1, e.team.get("short", ""), nm.substr(0, 18), gap, " OUT" if e.car.retired else ""])

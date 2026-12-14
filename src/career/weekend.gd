@@ -24,6 +24,43 @@ static var _ref_cache := {}
 static func reference_lap(track: Track) -> Dictionary:
 	if _ref_cache.has(track.id):
 		return _ref_cache[track.id]
+	# Vorberechnete Werte aus data/ref_laps.json sparen im Browser mehrere
+	# Sekunden beim Rennstart. Der Schlüssel ändert sich, sobald Auto oder
+	# Strecke bearbeitet werden, dann wird neu gerechnet.
+	var key := ref_key(track.id)
+	var bundled := CarSim.load_json(REF_FILE) if FileAccess.file_exists(REF_FILE) else {}
+	if bundled.has(track.id) and str(bundled[track.id].get("key", "")) == key:
+		_ref_cache[track.id] = {"lap": float(bundled[track.id].lap), "profile": float(bundled[track.id].profile)}
+		return _ref_cache[track.id]
+	var r := compute_reference_lap(track)
+	_ref_cache[track.id] = r
+	return r
+
+
+const REF_FILE := "res://data/ref_laps.json"
+
+
+## Hash über Basisauto und Streckendatei, damit alte Werte nicht greifen
+static func ref_key(track_id: String) -> String:
+	var txt := FileAccess.get_file_as_string("res://data/car_base.json")
+	txt += FileAccess.get_file_as_string("res://data/tracks/%s.json" % track_id)
+	return txt.sha256_text().substr(0, 16)
+
+
+## Schreibt data/ref_laps.json neu (godot --headless --path . -- --gen-ref)
+static func write_ref_file(track_ids: Array) -> Dictionary:
+	var out := {}
+	for id in track_ids:
+		var t := Track.load_from("res://data/tracks/%s.json" % id)
+		var r := compute_reference_lap(t)
+		out[id] = {"key": ref_key(id), "lap": snappedf(r.lap, 0.0001), "profile": snappedf(r.profile, 0.0001)}
+	var f := FileAccess.open(ProjectSettings.globalize_path(REF_FILE), FileAccess.WRITE)
+	f.store_string(JSON.stringify(out, "\t") + "\n")
+	f.close()
+	return out
+
+
+static func compute_reference_lap(track: Track) -> Dictionary:
 	var base := CarSim.load_json("res://data/car_base.json")
 	var car := CarSim.new(base, {})
 	car.fuel = 5.0
@@ -54,9 +91,7 @@ static func reference_lap(track: Track) -> Dictionary:
 		last_s = car.track_s
 	var prof := CarSim.new(base, {})
 	prof.fuel = 5.0
-	var r := {"lap": lap, "profile": profile_lap_time(track.speed_profile(prof, 1.0))}
-	_ref_cache[track.id] = r
-	return r
+	return {"lap": lap, "profile": profile_lap_time(track.speed_profile(prof, 1.0))}
 
 
 ## Qualifying Zeiten. player_time > 0 ersetzt die simulierte Zeit des Spielers.

@@ -33,6 +33,8 @@ Erledigt:
 5. **Bessere KI**: Zweikampf mit Seiten zumachen, Fehler unter Druck, Reifenschonen, Boxenstrategie.
 6. **Grafik**: Blender Automodell und Streckenbausatz (Leitplanken, Reifenstapel, Tribünen, Garagen, Startampel, Bäume) sind drin. Offen: Wetter, Strecken Editor im Spiel.
 
+7. **Ideen von Browser GP und LibreCorsa**: Sektorzeiten im HUD, Ladebalken mit Prozent, Quick Match (KI füllt freie Plätze auf), private Räume mit Code, Regen. LibreCorsa rechnet die Physik mit 500 Hz, wir mit 240 Hz am PC und 120 Hz im Browser.
+
 ## Später (0.5 und weiter)
 
 - **Lackierungs Editor**: Decals, Sponsoren Logos aus eigenen PNGs, Nummern, Muster. Technisch über eine Textur pro Team, die im Editor gemalt wird.

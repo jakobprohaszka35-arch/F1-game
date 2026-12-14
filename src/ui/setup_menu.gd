@@ -12,12 +12,12 @@ var start_compound := "medium"
 const COMPOUNDS := ["soft", "medium", "hard"]
 
 const CAPTIONS := {
-	"front_wing": ["Frontflügel", "Mehr Flügel: Auto lenkt besser ein, Heck wird nervöser."],
-	"rear_wing": ["Heckflügel", "Mehr Flügel: stabiler und mehr Grip in schnellen Kurven, aber langsamer auf der Geraden."],
-	"brake_bias": ["Bremsbalance vorne %", "Weiter vorne: stabiler beim Bremsen, aber Vorderräder blockieren früher."],
-	"pressure_f": ["Reifendruck vorne psi", "Weniger Druck: etwas mehr Grip, Reifen werden heißer und bauen schneller ab."],
-	"pressure_r": ["Reifendruck hinten psi", "Wie vorne. Heiße Hinterreifen bedeuten Übersteuern am Kurvenausgang."],
-	"final_drive": ["Achsübersetzung", "Kürzer (höher): besser aus langsamen Kurven, früher im Begrenzer."],
+	"front_wing": ["Front wing", "More wing: sharper turn in, rear gets nervous."],
+	"rear_wing": ["Rear wing", "More wing: more stable with more grip in fast corners, but slower on the straights."],
+	"brake_bias": ["Brake bias front %", "Further forward: more stable under braking, but the fronts lock earlier."],
+	"pressure_f": ["Tyre pressure front psi", "Lower pressure: a bit more grip, tyres run hotter and wear faster."],
+	"pressure_r": ["Tyre pressure rear psi", "Same as front. Hot rear tyres mean oversteer on corner exit."],
+	"final_drive": ["Final drive", "Shorter (higher): better out of slow corners, hits the limiter earlier."],
 }
 
 
@@ -46,20 +46,20 @@ func _ready() -> void:
 		form.add_child(hint)
 	start_compound = Career.setups.get(track_id, {}).get("start_compound", "medium")
 	var tyre := OptionButton.new()
-	for c in ["Soft (schnell, baut schnell ab)", "Medium", "Hart (langsam, hält lange)"]:
+	for c in ["Soft (fast, wears quickly)", "Medium", "Hard (slow, lasts long)"]:
 		tyre.add_item(c)
 	tyre.select(COMPOUNDS.find(start_compound))
 	tyre.item_selected.connect(func(i): start_compound = COMPOUNDS[i])
-	UI.row(form, "Startreifen", tyre)
+	UI.row(form, "Starting tyre", tyre)
 	var right := UI.panel(cols, false)
 	right.custom_minimum_size.x = 420
-	right.add_child(UI.label("Wirkung", 22))
+	right.add_child(UI.label("Effect", 22))
 	_info = UI.label("", 18)
 	right.add_child(_info)
 	var bottom := UI.hbox(v)
-	bottom.add_child(UI.button("Zurück ohne Speichern", func(): main.go("hub"), 260))
-	bottom.add_child(UI.button("Standard", _reset, 160))
-	bottom.add_child(UI.button("Speichern", _save, 200))
+	bottom.add_child(UI.button("Back without saving", func(): main.go("hub"), 260))
+	bottom.add_child(UI.button("Default", _reset, 160))
+	bottom.add_child(UI.button("Save", _save, 200))
 	_refresh()
 
 
@@ -70,7 +70,7 @@ func _changed(k: String, x: float) -> void:
 
 func _refresh() -> void:
 	var s := cfg.summary(_base)
-	_info.text = "Abtrieb %+.1f %%\nLuftwiderstand %+.1f %%\nAero Balance vorne %.1f %%\nHöchstgeschwindigkeit ca. %d km/h\n\nBremsbalance %.1f %% vorne" % [
+	_info.text = "Downforce %+.1f %%\nDrag %+.1f %%\nAero balance front %.1f %%\nTop speed approx. %d km/h\n\nBrake bias %.1f %% front" % [
 		s.downforce_pct, s.drag_pct, s.balance_front_pct, int(s.vmax_kmh), cfg.brake_bias]
 
 

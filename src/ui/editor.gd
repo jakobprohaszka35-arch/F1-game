@@ -1,6 +1,6 @@
 extends Control
 ## Editor für Fahrer und Teams inkl. Lackierungsfarben.
-## Arbeitet auf der laufenden Karriere. "Als Standard speichern" schreibt
+## Arbeitet auf der laufenden Karriere. "Save as default" schreibt
 ## die Daten nach user://mods, dann starten neue Karrieren damit.
 
 var main: Node
@@ -10,7 +10,7 @@ var _mode := "drivers"
 var _tabs: HBoxContainer
 
 const RATINGS := ["pace", "racecraft", "consistency", "tyre_mgmt", "wet", "aggression", "potential"]
-const RATING_NAMES := {"pace": "Speed", "racecraft": "Zweikampf", "consistency": "Konstanz", "tyre_mgmt": "Reifenmanagement", "wet": "Regen", "aggression": "Aggressivität", "potential": "Potenzial"}
+const RATING_NAMES := {"pace": "Speed", "racecraft": "Racecraft", "consistency": "Consistency", "tyre_mgmt": "Tyre management", "wet": "Wet", "aggression": "Aggression", "potential": "Potential"}
 const CAR := ["aero", "power", "chassis", "reliability"]
 
 
@@ -25,8 +25,8 @@ func _ready() -> void:
 	var v := UI.screen(self)
 	v.add_child(UI.title("Editor"))
 	_tabs = UI.hbox(v)
-	_tabs.add_child(UI.button("Fahrer", func(): _mode = "drivers"; _fill(), 160))
-	_tabs.add_child(UI.button("Teams und Lackierung", func(): _mode = "teams"; _fill(), 240))
+	_tabs.add_child(UI.button("Drivers", func(): _mode = "drivers"; _fill(), 160))
+	_tabs.add_child(UI.button("Teams and liveries", func(): _mode = "teams"; _fill(), 240))
 	var cols := UI.hbox(v, 16)
 	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_list = ItemList.new()
@@ -37,10 +37,10 @@ func _ready() -> void:
 	var p := UI.panel(cols)
 	_form = UI.scroll(p)
 	var bottom := UI.hbox(v)
-	bottom.add_child(UI.button("Zurück", _back, 160))
-	bottom.add_child(UI.button("Als Standard für neue Karrieren speichern", _save_as_mod, 420))
-	bottom.add_child(UI.button("Mod Ordner öffnen", _open_mods, 220))
-	bottom.add_child(UI.button("Mods neu laden", func(): LiveryStore.clear_cache(), 200))
+	bottom.add_child(UI.button("Back", _back, 160))
+	bottom.add_child(UI.button("Save as default for new careers", _save_as_mod, 420))
+	bottom.add_child(UI.button("Open mod folder", _open_mods, 220))
+	bottom.add_child(UI.button("Reload mods", func(): LiveryStore.clear_cache(), 200))
 	_fill()
 
 
@@ -73,12 +73,12 @@ func _driver_form(d: Dictionary, i: int) -> void:
 	var name_e: LineEdit = UI.row(_form, "Name", LineEdit.new())
 	name_e.text = d.name
 	name_e.text_changed.connect(func(t): d.name = t; _list.set_item_text(i, "#%d %s" % [int(d.number), t]))
-	var nat: LineEdit = UI.row(_form, "Nation (Kürzel)", LineEdit.new())
+	var nat: LineEdit = UI.row(_form, "Nationality (code)", LineEdit.new())
 	nat.text = d.nation
 	nat.text_changed.connect(func(t): d.nation = t)
-	var num: SpinBox = UI.row(_form, "Startnummer", UI.spin(d.number, 1, 99))
+	var num: SpinBox = UI.row(_form, "Number", UI.spin(d.number, 1, 99))
 	num.value_changed.connect(func(x): d.number = int(x))
-	var age: SpinBox = UI.row(_form, "Alter", UI.spin(d.age, 16, 50))
+	var age: SpinBox = UI.row(_form, "Age", UI.spin(d.age, 16, 50))
 	age.value_changed.connect(func(x): d.age = int(x))
 	var team: OptionButton = UI.row(_form, "Team", OptionButton.new())
 	for t in Career.teams:
@@ -86,7 +86,7 @@ func _driver_form(d: Dictionary, i: int) -> void:
 		if t.id == d.team:
 			team.select(team.item_count - 1)
 	team.item_selected.connect(func(k): d.team = Career.teams[k].id)
-	_form.add_child(UI.label("Ratings (0 bis 100)", 20))
+	_form.add_child(UI.label("Ratings (0 to 100)", 20))
 	for key in RATINGS:
 		var s: SpinBox = UI.row(_form, RATING_NAMES[key], UI.spin(float(d.get(key, 70)), 0, 100, 0.1))
 		s.value_changed.connect(func(x): d[key] = x)
@@ -96,28 +96,28 @@ func _team_form(t: Dictionary, i: int) -> void:
 	var name_e: LineEdit = UI.row(_form, "Name", LineEdit.new())
 	name_e.text = t.name
 	name_e.text_changed.connect(func(x): t.name = x; _list.set_item_text(i, x))
-	var short: LineEdit = UI.row(_form, "Kürzel", LineEdit.new())
+	var short: LineEdit = UI.row(_form, "Short name", LineEdit.new())
 	short.text = t.short
 	short.max_length = 3
 	short.text_changed.connect(func(x): t.short = x.to_upper())
-	var eng: LineEdit = UI.row(_form, "Motorenhersteller", LineEdit.new())
+	var eng: LineEdit = UI.row(_form, "Engine supplier", LineEdit.new())
 	eng.text = t.get("engine", "")
 	eng.text_changed.connect(func(x): t.engine = x)
-	_form.add_child(UI.label("Lackierung", 20))
+	_form.add_child(UI.label("Livery", 20))
 	for key in ["primary", "secondary", "accent"]:
 		var cp := ColorPickerButton.new()
 		cp.color = Color(t.colors[key])
 		cp.custom_minimum_size = Vector2(120, 36)
 		cp.color_changed.connect(func(c): t.colors[key] = "#" + c.to_html(false))
-		UI.row(_form, {"primary": "Grundfarbe", "secondary": "Zweitfarbe", "accent": "Akzente"}[key], cp)
-	_form.add_child(UI.label("Auto (0 bis 100)", 20))
+		UI.row(_form, {"primary": "Primary", "secondary": "Secondary", "accent": "Accent"}[key], cp)
+	_form.add_child(UI.label("Car (0 to 100)", 20))
 	for key in CAR:
 		var s: SpinBox = UI.row(_form, key.capitalize(), UI.spin(float(t.car[key]), 0, 100, 0.1))
 		s.value_changed.connect(func(x): t.car[key] = x)
-	var bud: SpinBox = UI.row(_form, "Budget (Mio €)", UI.spin(float(t.budget_m), 50, 300, 1))
+	var bud: SpinBox = UI.row(_form, "Budget (M €)", UI.spin(float(t.budget_m), 50, 300, 1))
 	bud.value_changed.connect(func(x): t.budget_m = x)
 	for key in ["wind_tunnel", "cfd", "factory"]:
-		var s: SpinBox = UI.row(_form, {"wind_tunnel": "Windkanal Stufe", "cfd": "CFD Stufe", "factory": "Fabrik Stufe"}[key], UI.spin(float(t.facilities[key]), 1, 5))
+		var s: SpinBox = UI.row(_form, {"wind_tunnel": "Wind tunnel level", "cfd": "CFD level", "factory": "Factory level"}[key], UI.spin(float(t.facilities[key]), 1, 5))
 		s.value_changed.connect(func(x): t.facilities[key] = int(x))
 
 

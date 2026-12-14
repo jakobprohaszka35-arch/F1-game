@@ -52,7 +52,7 @@ func _read_json(file: String) -> Dictionary:
 	return CarSim.load_json("res://data/" + file)
 
 
-func new_career(player_name: String = "Spieler", team_id: String = "tidewater") -> void:
+func new_career(player_name: String = "Player", team_id: String = "tidewater") -> void:
 	_load_defaults()
 	season = 1
 	round = 0
@@ -81,7 +81,7 @@ func new_career(player_name: String = "Spieler", team_id: String = "tidewater") 
 		pd.is_player = true
 		player_driver_id = pd.id
 	active = true
-	news.append("Willkommen bei %s. Saison %d startet." % [team_by_id(team_id).get("name", "?"), season])
+	news.append("Welcome to %s. Season %d starts." % [team_by_id(team_id).get("name", "?"), season])
 
 
 func save_to(path: String = SAVE_PATH) -> void:
@@ -200,7 +200,7 @@ func apply_race_result(results: Array) -> void:
 		advance_development()
 	_refresh_allowances()
 	if season_over():
-		news.append("Saison %d beendet. Weltmeister: %s" % [season, driver_standings()[0].name])
+		news.append("Season %d finished. Champion: %s" % [season, driver_standings()[0].name])
 	if self.is_inside_tree():
 		save_to()
 
@@ -275,7 +275,7 @@ func advance_development() -> void:
 		t.car[key] = snappedf(min(float(t.car[key]) + gain, 99.0), 0.1)
 		t.upgrades.append({"part": pr.part, "gain": snappedf(gain, 0.01), "round": round})
 		if t.id == player_team().get("id", ""):
-			news.append("%s fertig: %s +%.1f" % [p.name, key, gain])
+			news.append("%s done: %s +%.1f" % [p.name, key, gain])
 	# KI Teams starten selbst Projekte, bevorzugt Aero
 	for t in teams:
 		if t.id == player_team().get("id", "") or not project_for(t.id).is_empty():
@@ -305,12 +305,12 @@ func run_quali(player_time := 0.0) -> Array:
 	var tr := Track.load_from("res://data/tracks/%s.json" % current_track_id())
 	var diff := float(Settings.data.ai_difficulty) / 100.0
 	var res := Weekend.simulate_quali(tr, drivers, team_by_id, diff, _rng, player_driver_id, player_time)
-	# Der Spieler ohne gefahrene Zeit bekommt die simulierte (wie "Qualifying simulieren")
+	# Der Spieler ohne gefahrene Zeit bekommt die simulierte (wie "Simulate qualifying")
 	quali = {"round": round, "season": season, "results": res}
 	var pos := 1
 	for r in res:
 		if r.driver == player_driver_id:
-			news.append("Qualifying %s: Startplatz %d für %s" % [tr.name, pos, player_driver().get("name", "?")])
+			news.append("Qualifying %s: P%d for %s" % [tr.name, pos, player_driver().get("name", "?")])
 		pos += 1
 	if is_inside_tree():
 		save_to()

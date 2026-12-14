@@ -173,7 +173,9 @@ func test_ai_lap(track_id: String) -> void:
 	var v_avg := tr.length / flying if flying > 0 else 0.0
 	check(v_avg * 3.6 > 170.0 and v_avg * 3.6 < 260.0, "%s: Schnitt %.0f km/h in fliegender Runde %.2f s" % [tr.name, v_avg * 3.6, flying])
 	# Referenzrunde fürs Qualifying muss zur gefahrenen Runde passen (wenig Sprit, darum etwas schneller)
-	var ref := Weekend.reference_lap(tr)
+	var ref := Weekend.compute_reference_lap(tr)
+	var bundled := Weekend.reference_lap(tr)
+	check(absf(bundled.lap / maxf(ref.lap, 1.0) - 1.0) < 0.005, "%s: data/ref_laps.json aktuell (%.2f s gegen %.2f s, sonst --gen-ref laufen lassen)" % [tr.name, bundled.lap, ref.lap])
 	check(flying > 0 and ref.lap > 0 and absf(ref.lap / flying - 1.0) < 0.03, "%s: Qualifying Referenz %.2f s passt zur Rennrunde %.2f s" % [tr.name, ref.lap, flying])
 
 
