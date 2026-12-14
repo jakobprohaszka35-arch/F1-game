@@ -39,7 +39,8 @@ func _ready() -> void:
 	var bottom := UI.hbox(v)
 	bottom.add_child(UI.button("Zurück", _back, 160))
 	bottom.add_child(UI.button("Als Standard für neue Karrieren speichern", _save_as_mod, 420))
-	bottom.add_child(UI.button("Mod Ordner öffnen", func(): _ensure_mod_dir(); OS.shell_open(ProjectSettings.globalize_path("user://mods")), 220))
+	bottom.add_child(UI.button("Mod Ordner öffnen", _open_mods, 220))
+	bottom.add_child(UI.button("Mods neu laden", func(): LiveryStore.clear_cache(), 200))
 	_fill()
 
 
@@ -118,6 +119,18 @@ func _team_form(t: Dictionary, i: int) -> void:
 	for key in ["wind_tunnel", "cfd", "factory"]:
 		var s: SpinBox = UI.row(_form, {"wind_tunnel": "Windkanal Stufe", "cfd": "CFD Stufe", "factory": "Fabrik Stufe"}[key], UI.spin(float(t.facilities[key]), 1, 5))
 		s.value_changed.connect(func(x): t.facilities[key] = int(x))
+
+
+## Legt Ordner pro Team und Fahrer plus Malvorlagen an und öffnet ihn
+func _open_mods() -> void:
+	var tids := []
+	for t in Career.teams:
+		tids.append(t.id)
+	var dids := []
+	for d in Career.drivers:
+		dids.append(d.id)
+	var path := LiveryStore.prepare_mod_folder(tids, dids)
+	OS.shell_open(path)
 
 
 func _ensure_mod_dir() -> void:

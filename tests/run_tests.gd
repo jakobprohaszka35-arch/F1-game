@@ -19,6 +19,9 @@ func _initialize() -> void:
 		test_ai_lap(t)
 	test_career_roundtrip()
 	test_development()
+	test_livery_store()
+	test_scenery()
+	test_ai_brakes_for_stopped_car()
 	print("== %d bestanden, %d fehlgeschlagen ==" % [passed, failed])
 	quit(1 if failed > 0 else 0)
 
@@ -200,3 +203,93 @@ func test_development() -> void:
 	career.apply_race_result(results)
 	check(career.round == 1 and int(career.drivers[0].points) == 25, "Punkte nach Rennen vergeben, Runde weitergezählt")
 	career.free()
+
+
+## Mod Import: PNG als Lackierung und ein glb als eigenes Automodell
+func test_livery_store() -> void:
+	LiveryStore.clear_cache()
+	var dir := LiveryStore.car_dir("testteam")
+	DirAccess.make_dir_recursive_absolute(dir)
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	img.fill(Color.ORANGE)
+	img.save_png(dir + "/livery.png")
+	var tex := LiveryStore.car_texture("testteam")
+	check(tex != null and tex.get_width() == 64, "Mod Lackierung livery.png wird geladen")
+	check(LiveryStore.car_texture("gibtsnicht") == null, "Ohne Mod Datei keine Textur (Teamfarben bleiben)")
+	var src := FileAccess.get_file_as_bytes("res://assets/models/cars/formula_car.glb")
+	if src.is_empty():
+		check(false, "formula_car.glb als Quelle für den Modell Test lesbar")
+		return
+	var f := FileAccess.open(dir + "/model.glb", FileAccess.WRITE)
+	f.store_buffer(src)
+	f.close()
+	var scene := LiveryStore.car_model("testteam")
+	var ok := false
+	if scene:
+		var n := scene.instantiate()
+		ok = n.find_child("Wheel_FL", true, false) != null
+		n.free()
+	check(ok, "Mod Modell model.glb wird zur Laufzeit geladen, Räder gefunden")
+	var vis := CarVisual.new()
+	vis.build({"primary": "#ff0000"}, 7, "Test Fahrer", tex, null, scene)
+	check(vis.uses_model and vis.all_wheels.size() == 4, "CarVisual baut das Mod Modell mit 4 Rädern")
+	vis.free()
+	DirAccess.remove_absolute(dir + "/livery.png")
+	DirAccess.remove_absolute(dir + "/model.glb")
+	DirAccess.remove_absolute(dir)
+	LiveryStore.clear_cache()
+
+
+## Streckenumgebung: Begrenzung rundum, Tribünen, Bäume nicht auf der Strecke
+func test_scenery() -> void:
+	var t := Track.load_from("res://data/tracks/inntalring.json")
+	var sc := TrackScenery.new()
+	sc.build(t, [Color.RED, Color.BLUE])
+	var barriers: int = sc.counts.get("barrier_armco", 0) + sc.counts.get("tyre_wall", 0) + sc.counts.get("concrete_wall", 0)
+	check(barriers == t.count() * 2, "Begrenzung auf beiden Seiten lückenlos (%d Segmente)" % barriers)
+	check(sc.counts.get("grandstand_modules", 0) >= 2, "Tribünen an den Geraden (%d Module)" % sc.counts.get("grandstand_modules", 0))
+	check(sc.start_lights.size() == 5, "Startampel mit 5 Lampen")
+	var trees := 0
+	var too_close := 0
+	var clear := t.width * 0.5 + t.runoff
+	# Transforms aus der Bauliste, der Dummy Renderer im Headless Modus speichert keine MultiMesh Daten
+	for part in sc._batches:
+		if part.begins_with("tree") or part == "bush":
+			for xf in sc._batches[part]:
+				trees += 1
+				var o: Vector3 = xf.origin
+				var p := Vector2(o.x, -o.z)
+				var i := t.nearest(p)
+				if p.distance_to(t.center[i]) < clear:
+					too_close += 1
+	check(trees > 200 and too_close == 0, "%d Bäume, keiner innerhalb der Mauern (%d zu nah)" % [trees, too_close])
+	sc.free()
+
+
+## Ein stehendes Auto auf der Ideallinie: die KI dahinter muss bremsen oder ausweichen
+func test_ai_brakes_for_stopped_car() -> void:
+	var t := Track.load_from("res://data/tracks/inntalring.json")
+	var blocker := CarSim.new()
+	var car := CarSim.new()
+	var i0 := 10
+	var i1 := 60   # 200 m weiter
+	car.pos = t.center[i0] + t.normal[i0] * t.line_off[i0]
+	car.psi = t.tangent[i0].angle()
+	car.vx = 60.0
+	blocker.pos = t.center[i1] + t.normal[i1] * t.line_off[i1]
+	blocker.psi = t.tangent[i1].angle()
+	var ai := AIDriver.new(car, t, {"pace": 90})
+	var hit := false
+	for k in int(8.0 / DT):
+		for c in [car, blocker]:
+			var j := t.nearest(c.pos)
+			c.track_s = t.progress(c.pos, j)
+			c.track_lat = t.lateral(c.pos, j)
+		ai.update(DT, [car, blocker])
+		blocker.in_brake = 1.0
+		car.step(DT)
+		blocker.step(DT)
+		if car.pos.distance_to(blocker.pos) < 3.0 and absf(car.track_lat - blocker.track_lat) < 1.9:
+			hit = true
+			break
+	check(not hit, "KI fährt nicht in ein stehendes Auto (Abstand am Ende %.0f m)" % car.pos.distance_to(blocker.pos))

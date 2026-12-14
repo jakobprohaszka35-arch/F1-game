@@ -128,7 +128,11 @@ func _spawn_cars() -> void:
 		car.psi = g.psi
 		var is_player: bool = d.get("is_player", false) or mode == "test"
 		var vis := CarVisual.new()
-		vis.build(team.colors, int(d.get("number", 0)), "" if is_player else d.name)
+		# Mod Lackierung, Helm und Modell, falls im Mod Ordner vorhanden (LiveryStore)
+		var tid: String = team.get("id", "")
+		vis.build(team.colors, int(d.get("number", 0)), "" if is_player else d.name,
+			LiveryStore.car_texture(tid), LiveryStore.helmet_texture(d.get("id", "")),
+			LiveryStore.car_model(tid))
 		var e := {
 			"driver": d, "team": team, "car": car, "visual": vis, "ai": null,
 			"idx": g.index, "lap": 0, "lap_start": 0.0, "last": 0.0, "best": 0.0,
