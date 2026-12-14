@@ -18,6 +18,7 @@ var player_driver_id := ""
 var history: Array = []       # Rennergebnisse der Saison
 var projects: Array = []      # laufende Entwicklungsprojekte
 var news: Array = []          # kurze Meldungen für den Karriere Hub
+var setups: Dictionary = {}   # Strecke -> Setup des Spielers (CarSetup.to_dict)
 var _rng := RandomNumberGenerator.new()
 
 
@@ -57,6 +58,7 @@ func new_career(player_name: String = "Spieler", team_id: String = "tidewater") 
 	history.clear()
 	projects.clear()
 	news.clear()
+	setups.clear()
 	for tm in teams:
 		tm["points"] = 0
 		tm["budget_left_m"] = float(tm.get("budget_m", 140))
@@ -87,6 +89,7 @@ func save_to(path: String = SAVE_PATH) -> void:
 		"season": season, "round": round, "calendar": calendar, "points_table": points_table,
 		"rules": rules, "parts": parts, "teams": teams, "drivers": drivers,
 		"player_driver_id": player_driver_id, "history": history, "projects": projects, "news": news,
+		"setups": setups,
 	}
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	f.store_string(JSON.stringify(data, "\t"))
@@ -111,6 +114,7 @@ func load_from(path: String = SAVE_PATH) -> bool:
 	history = d.history
 	projects = d.projects
 	news = d.get("news", [])
+	setups = d.get("setups", {})
 	active = true
 	return true
 
@@ -276,3 +280,11 @@ func advance_development() -> void:
 		var choices := ["floor", "front_wing", "rear_wing", "sidepods", "suspension", "gearbox"]
 		var pick: String = choices[_rng.randi() % choices.size()]
 		start_project(t.id, pick)
+
+
+func setup_for(track_id: String) -> CarSetup:
+	return CarSetup.from_dict(setups.get(track_id, {}))
+
+
+func store_setup(track_id: String, s: CarSetup) -> void:
+	setups[track_id] = s.to_dict()

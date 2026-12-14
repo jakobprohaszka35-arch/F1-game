@@ -127,6 +127,8 @@ func _spawn_cars() -> void:
 		car.pos = g.pos
 		car.psi = g.psi
 		var is_player: bool = d.get("is_player", false) or mode == "test"
+		if is_player:
+			Career.setup_for(track_id).apply(car)   # eigenes Setup aus dem Setup Menü
 		var vis := CarVisual.new()
 		# Mod Lackierung, Helm und Modell, falls im Mod Ordner vorhanden (LiveryStore)
 		var tid: String = team.get("id", "")

@@ -22,6 +22,7 @@ func _initialize() -> void:
 	test_livery_store()
 	test_scenery()
 	test_ai_brakes_for_stopped_car()
+	test_setup()
 	print("== %d bestanden, %d fehlgeschlagen ==" % [passed, failed])
 	quit(1 if failed > 0 else 0)
 
@@ -293,3 +294,31 @@ func test_ai_brakes_for_stopped_car() -> void:
 			hit = true
 			break
 	check(not hit, "KI fährt nicht in ein stehendes Auto (Abstand am Ende %.0f m)" % car.pos.distance_to(blocker.pos))
+
+
+## Setup: Flügel, Druck und Übersetzung wirken in die richtige Richtung
+func test_setup() -> void:
+	var base := CarSim.load_json("res://data/car_base.json")
+	var std := CarSim.new(base, {})
+	CarSetup.new().apply(std)
+	var hi := CarSim.new(base, {})
+	var s := CarSetup.new()
+	s.rear_wing = 11
+	s.front_wing = 11
+	s.apply(hi)
+	check(hi.cla > std.cla * 1.15 and hi.cda > std.cda, "Mehr Flügel: mehr Abtrieb (%.2f statt %.2f) und mehr Luftwiderstand" % [hi.cla, std.cla])
+	check(CarSetup.vmax_estimate(hi) < CarSetup.vmax_estimate(std) - 3.0, "Mehr Flügel: niedrigere Höchstgeschwindigkeit (%d statt %d km/h)" % [int(CarSetup.vmax_estimate(hi) * 3.6), int(CarSetup.vmax_estimate(std) * 3.6)])
+	var fw := CarSim.new(base, {})
+	var s2 := CarSetup.new()
+	s2.front_wing = 10
+	s2.apply(fw)
+	check(fw.aero_bal > std.aero_bal, "Mehr Frontflügel verschiebt die Balance nach vorne")
+	var lowp := CarSim.new(base, {})
+	var s3 := CarSetup.new()
+	s3.pressure_f = 21.0
+	s3.pressure_r = 19.5
+	s3.brake_bias = 60.0
+	s3.apply(lowp)
+	check(lowp._tire_grip(0) > std._tire_grip(0) and absf(lowp.brake_bias - 0.60) < 0.001, "Weniger Reifendruck mehr Grip, Bremsbalance übernommen")
+	var d := CarSetup.from_dict({"rear_wing": 99, "brake_bias": 58.5}).to_dict()
+	check(int(d.rear_wing) == 11 and absf(d.brake_bias - 58.5) < 0.01, "Setup aus JSON wird auf erlaubte Werte begrenzt")

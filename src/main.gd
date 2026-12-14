@@ -50,6 +50,8 @@ func _smoke_test() -> void:
 	Career.new_career("Smoke Test", "tidewater")
 	go("hub")
 	await get_tree().process_frame
+	go("setup")
+	await get_tree().process_frame
 	go("race", {"mode": "career", "track": "porto_celeste", "laps": 1, "autopilot": true})
 	var frames := 0
 	while current != null and current.get("state") != null and frames < 240 * 200:
@@ -80,6 +82,7 @@ func go(screen: String, args: Dictionary = {}) -> void:
 		"settings": "res://src/ui/settings_menu.gd",
 		"new_career": "res://src/ui/new_career.gd",
 		"results": "res://src/ui/results.gd",
+		"setup": "res://src/ui/setup_menu.gd",
 		"race": "res://src/race/race.gd",
 	}[screen]
 	current = load(path).new()

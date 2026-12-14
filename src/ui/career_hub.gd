@@ -33,6 +33,7 @@ func _ready() -> void:
 		var laps := _race_laps(t)
 		left.add_child(UI.label("%d Runden (%d %% Distanz)" % [laps, Settings.data.race_laps_percent], 16))
 		left.add_child(UI.button("Zum Rennen", func(): main.go("race", {"mode": "career", "track": tid, "laps": laps})))
+		left.add_child(UI.button("Setup", func(): main.go("setup", {"track": tid})))
 		left.add_child(UI.button("Rennen simulieren", func(): _simulate(tid)))
 	left.add_child(UI.button("Editor", func(): main.go("editor")))
 	left.add_child(UI.button("Einstellungen", func(): main.go("settings")))
