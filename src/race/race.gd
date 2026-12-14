@@ -35,6 +35,7 @@ var bar_rpm: ProgressBar
 var bar_ffb: ProgressBar
 var pause_panel: PanelContainer
 var track_mesh: TrackMesh
+var scenery: TrackScenery
 var _tower_t := 0.0
 var perf_phys_ms := 0.0      # gleitender Mittelwert, für ?demo im Browser
 var perf_proc_ms := 0.0
@@ -57,8 +58,11 @@ func _ready() -> void:
 	track_mesh = TrackMesh.new()
 	track_mesh.build(track, line_profile, Settings.data.assists.racing_line)
 	add_child(track_mesh)
-	var scenery := TrackScenery.new()
-	scenery.build(track)
+	scenery = TrackScenery.new()
+	var team_cols := []
+	for tm in Career.teams:
+		team_cols.append(Color(tm.colors.primary))
+	scenery.build(track, team_cols)
 	add_child(scenery)
 	for e in entries:
 		add_child(e.visual)
@@ -361,7 +365,7 @@ func _update_camera(dt: float) -> void:
 	if cam_mode == 0:
 		var want := pos - fwd * 9.0 + Vector3.UP * 3.0
 		camera.position = camera.position.lerp(want, clampf(dt * 8.0, 0.0, 1.0)) if camera.position != Vector3.ZERO else want
-		camera.look_at(pos + fwd * 6.0 + Vector3.UP * 0.8)
+		camera.look_at(pos + fwd * 3.0 + Vector3.UP * 0.6)
 		camera.fov = 68.0 + car.speed() * 0.06
 	else:
 		camera.position = pos + fwd * 0.2 + Vector3.UP * 0.95
@@ -524,6 +528,7 @@ func _update_hud(dt: float) -> void:
 		var n := clampi(5 - int(countdown / 0.8), 0, 5)
 		for k in 5:
 			start_lights[k].bg_color = Color("#e10600") if k < n else Color("#2a2a2a")
+		scenery.set_start_lights(n)
 		lbl_center.text = ""
 	elif race_time < 1.5 and mode == "career":
 		lbl_center.text = "LOS!"
@@ -533,6 +538,7 @@ func _update_hud(dt: float) -> void:
 	if state != "countdown" and lights_box.visible:
 		for sb in start_lights:
 			sb.bg_color = Color("#2a2a2a")
+		scenery.set_start_lights(0)
 		lights_box.visible = race_time < 1.5
 	_tower_t -= dt
 	if _tower_t <= 0.0 and mode == "career":

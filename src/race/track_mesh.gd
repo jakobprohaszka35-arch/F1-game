@@ -21,8 +21,7 @@ func build(t: Track, profile: PackedFloat32Array, line_mode: String) -> void:
 	add_child(_kerb(-w - 1.2, -w))
 	add_child(_strip(w + 1.2, w + t.runoff, 0.005, Color("#6f6a5e"), 1.0))     # Auslauf links
 	add_child(_strip(-w - t.runoff, -w - 1.2, 0.005, Color("#6f6a5e"), 1.0))  # Auslauf rechts
-	add_child(_wall(w + t.runoff))
-	add_child(_wall(-w - t.runoff))
+	# Mauern, Leitplanken und Tribünen baut TrackScenery aus dem Blender Bausatz
 	add_child(_start_line())
 	if line_mode != "off":
 		line_node = _racing_line(t.line_phase, line_mode)

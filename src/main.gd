@@ -101,7 +101,10 @@ func _screenshots() -> void:
 		get_viewport().get_texture().get_image().save_png("user://shots/%s.png" % s)
 	go("race", {"mode": "career", "track": "inntalring", "laps": 3, "autopilot": true})
 	var marks := {60: "grid", 60 * 9: "start", 60 * 20: "race", 60 * 32: "race2"}
-	for f in range(1, 60 * 33):
+	if "--quick" in OS.get_cmdline_user_args():
+		marks = {60 * 3: "grid", 60 * 8: "start"}
+	var last: int = marks.keys().max() + 1
+	for f in range(1, last):
 		await get_tree().process_frame
 		if marks.has(f):
 			get_viewport().get_texture().get_image().save_png("user://shots/%s.png" % marks[f])
