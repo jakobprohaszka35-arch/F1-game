@@ -18,6 +18,7 @@ var player_driver_id := ""
 var history: Array = []       # Rennergebnisse der Saison
 var projects: Array = []      # laufende Entwicklungsprojekte
 var news: Array = []          # kurze Meldungen für den Karriere Hub
+var quali: Dictionary = {}    # {"round": n, "results": [{driver, time}]} des aktuellen Rennens
 var setups: Dictionary = {}   # Strecke -> Setup des Spielers (CarSetup.to_dict)
 var _rng := RandomNumberGenerator.new()
 
@@ -59,6 +60,7 @@ func new_career(player_name: String = "Spieler", team_id: String = "tidewater") 
 	projects.clear()
 	news.clear()
 	setups.clear()
+	quali.clear()
 	for tm in teams:
 		tm["points"] = 0
 		tm["budget_left_m"] = float(tm.get("budget_m", 140))
@@ -89,7 +91,7 @@ func save_to(path: String = SAVE_PATH) -> void:
 		"season": season, "round": round, "calendar": calendar, "points_table": points_table,
 		"rules": rules, "parts": parts, "teams": teams, "drivers": drivers,
 		"player_driver_id": player_driver_id, "history": history, "projects": projects, "news": news,
-		"setups": setups,
+		"setups": setups, "quali": quali,
 	}
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	f.store_string(JSON.stringify(data, "\t"))
@@ -115,6 +117,7 @@ func load_from(path: String = SAVE_PATH) -> bool:
 	projects = d.projects
 	news = d.get("news", [])
 	setups = d.get("setups", {})
+	quali = d.get("quali", {})
 	active = true
 	return true
 
@@ -288,3 +291,27 @@ func setup_for(track_id: String) -> CarSetup:
 
 func store_setup(track_id: String, s: CarSetup) -> void:
 	setups[track_id] = s.to_dict()
+
+
+## Qualifying Ergebnis für das aktuelle Rennen, leer wenn noch keins gefahren
+func quali_results() -> Array:
+	if int(quali.get("round", -1)) == round and quali.get("season", season) == season:
+		return quali.get("results", [])
+	return []
+
+
+## Qualifying (simuliert, optional mit gefahrener Zeit des Spielers) speichern
+func run_quali(player_time := 0.0) -> Array:
+	var tr := Track.load_from("res://data/tracks/%s.json" % current_track_id())
+	var diff := float(Settings.data.ai_difficulty) / 100.0
+	var res := Weekend.simulate_quali(tr, drivers, team_by_id, diff, _rng, player_driver_id, player_time)
+	# Der Spieler ohne gefahrene Zeit bekommt die simulierte (wie "Qualifying simulieren")
+	quali = {"round": round, "season": season, "results": res}
+	var pos := 1
+	for r in res:
+		if r.driver == player_driver_id:
+			news.append("Qualifying %s: Startplatz %d für %s" % [tr.name, pos, player_driver().get("name", "?")])
+		pos += 1
+	if is_inside_tree():
+		save_to()
+	return res

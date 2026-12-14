@@ -23,6 +23,7 @@ func _initialize() -> void:
 	test_scenery()
 	test_ai_brakes_for_stopped_car()
 	test_setup()
+	test_quali()
 	print("== %d bestanden, %d fehlgeschlagen ==" % [passed, failed])
 	quit(1 if failed > 0 else 0)
 
@@ -170,6 +171,9 @@ func test_ai_lap(track_id: String) -> void:
 	check(max_lat > 2.5 and max_lat < 6.5, "%s: Querbeschleunigung %.1f g plausibel" % [tr.name, max_lat])
 	var v_avg := tr.length / flying if flying > 0 else 0.0
 	check(v_avg * 3.6 > 170.0 and v_avg * 3.6 < 260.0, "%s: Schnitt %.0f km/h in fliegender Runde %.2f s" % [tr.name, v_avg * 3.6, flying])
+	# Referenzrunde fürs Qualifying muss zur gefahrenen Runde passen (wenig Sprit, darum etwas schneller)
+	var ref := Weekend.reference_lap(tr)
+	check(flying > 0 and ref.lap > 0 and absf(ref.lap / flying - 1.0) < 0.03, "%s: Qualifying Referenz %.2f s passt zur Rennrunde %.2f s" % [tr.name, ref.lap, flying])
 
 
 func test_career_roundtrip() -> void:
@@ -322,3 +326,19 @@ func test_setup() -> void:
 	check(lowp._tire_grip(0) > std._tire_grip(0) and absf(lowp.brake_bias - 0.60) < 0.001, "Weniger Reifendruck mehr Grip, Bremsbalance übernommen")
 	var d := CarSetup.from_dict({"rear_wing": 99, "brake_bias": 58.5}).to_dict()
 	check(int(d.rear_wing) == 11 and absf(d.brake_bias - 58.5) < 0.01, "Setup aus JSON wird auf erlaubte Werte begrenzt")
+
+
+func test_quali() -> void:
+	var tr := Track.load_from("res://data/tracks/porto_celeste.json")
+	var drivers := [
+		{"id": "a", "team": "x", "pace": 95, "consistency": 95},
+		{"id": "b", "team": "y", "pace": 70, "consistency": 70},
+		{"id": "p", "team": "y", "pace": 80, "consistency": 80},
+	]
+	var teams := {"x": {"id": "x", "car": {"aero": 90, "power": 90, "chassis": 90}}, "y": {"id": "y", "car": {"aero": 70, "power": 70, "chassis": 70}}}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1
+	var res := Weekend.simulate_quali(tr, drivers, func(id): return teams[id], 1.0, rng, "p", 50.0)
+	print("    Qualifying: ", res)
+	check(res[0].driver == "p" and res[1].driver == "a" and res[2].driver == "b", "Qualifying: gefahrene Zeit zählt, starkes Team vor schwachem")
+	check(res[2].time - res[1].time > 0.5, "Qualifying: Abstand stark zu schwach %.2f s" % (res[2].time - res[1].time))

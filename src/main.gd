@@ -68,6 +68,16 @@ func _smoke_test() -> void:
 	await get_tree().process_frame
 	go("results", {"results": res})
 	await get_tree().process_frame
+	# Qualifying mit Autopilot: eine Runde, danach muss ein Ergebnis gespeichert sein
+	go("race", {"mode": "quali", "track": Career.current_track_id(), "laps": 1, "autopilot": true})
+	frames = 0
+	while current != null and current.get("state") != null and frames < 240 * 200:
+		await get_tree().process_frame
+		frames += 1
+	var q := Career.quali_results()
+	var q_ok: bool = q.size() == Career.drivers.size() and float(q[0].time) > 20.0
+	print("SMOKE Qualifying nach %d Frames, Pole %s %.3f s" % [frames, q[0].driver if q.size() > 0 else "-", q[0].time if q.size() > 0 else 0.0])
+	ok = ok and q_ok
 	print("SMOKE ", "OK" if ok else "FEHLER")
 	get_tree().quit(0 if ok else 1)
 

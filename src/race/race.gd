@@ -72,7 +72,7 @@ func _ready() -> void:
 	add_child(camera)
 	camera.make_current()
 	_build_hud()
-	if mode == "test":
+	if mode == "test" or mode == "quali":
 		state = "racing"
 		countdown = 0.0
 
@@ -102,14 +102,14 @@ func _spawn_cars() -> void:
 	var roster := []
 	if mode == "career":
 		roster = Career.drivers.duplicate()
-		# Startaufstellung ohne Qualifying: Auto und Fahrer plus etwas Zufall
-		var rng := RandomNumberGenerator.new()
-		rng.randomize()
-		var score := {}
-		for d in roster:
-			var t := Career.team_by_id(d.team)
-			score[d.id] = (t.car.aero * 0.45 + t.car.power * 0.3 + t.car.chassis * 0.25) * 0.7 + float(d.pace) * 0.3 + rng.randfn(0.0, 1.5)
-		roster.sort_custom(func(a, b): return score[a.id] > score[b.id])
+		# Startaufstellung aus dem Qualifying. Ohne gefahrenes Qualifying wird es simuliert.
+		var q := Career.quali_results()
+		if q.is_empty():
+			q = Career.run_quali()
+		var order := {}
+		for k in q.size():
+			order[q[k].driver] = k
+		roster.sort_custom(func(a, b): return order.get(a.id, 99) < order.get(b.id, 99))
 	else:
 		var pd := Career.player_driver() if Career.active else {}
 		if pd.is_empty():
@@ -124,6 +124,12 @@ func _spawn_cars() -> void:
 			team = {"name": "Testteam", "colors": {"primary": "#e10600", "secondary": "#111111", "accent": "#ffffff"}, "car": {"aero": 80, "power": 80, "chassis": 80, "reliability": 80}}
 		var car := CarSim.new(base, team.car)
 		var g := track.grid_slot(slot)
+		if mode == "quali":
+			# Qualifying: allein auf der Strecke, Aufwärmrunde ab 300 m vor der Linie
+			var qi := track.index_at(track.length - 300.0)
+			g = {"pos": track.center[qi] + track.normal[qi] * track.line_off[qi], "psi": track.tangent[qi].angle(), "index": qi}
+			car.vx = 30.0
+			car.fuel = 5.0
 		car.pos = g.pos
 		car.psi = g.psi
 		var is_player: bool = d.get("is_player", false) or mode == "test"
@@ -286,6 +292,8 @@ func _lap_logic(e: Dictionary) -> void:
 		e.lap += 1
 		e.lap_start = race_time
 		car.new_lap()
+		if mode == "quali" and e.player and e.lap > laps and state != "done":
+			_finish_quali()
 		if mode == "career" and e.lap > laps and not e.finished:
 			e.finished = true
 			e.finish_time = race_time
@@ -308,6 +316,14 @@ func _check_race_end() -> void:
 	var timeout := leader_finish_time > 0.0 and race_time - leader_finish_time > 60.0
 	if all_done or timeout or (player.finished and race_time - player.finish_time > 3.0):
 		_finish_race()
+
+
+## Qualifying fertig (Runden gefahren oder im Pausenmenü beendet):
+## beste Runde des Spielers geht ins Qualifying, die KI wird simuliert.
+func _finish_quali() -> void:
+	state = "done"
+	var res := Career.run_quali(player.best if player.best > 0.0 else 9999.0)
+	main.go("results", {"results": res, "quali": true})
 
 
 func _sorted() -> Array:
@@ -469,6 +485,10 @@ func _build_hud() -> void:
 		pv.add_child(UI.button("Rennen hier beenden (Stand zählt)", func():
 			_toggle_pause()
 			_finish_race()))
+	elif mode == "quali":
+		pv.add_child(UI.button("Qualifying beenden (beste Runde zählt)", func():
+			_toggle_pause()
+			_finish_quali()))
 	else:
 		pv.add_child(UI.button("Zurück zum Menü", func(): main.go("hub" if Career.active else "menu")))
 	pv.add_child(UI.label("Steuerung: WASD oder Pfeile, Q/E schalten, 1/2/3 ERS Modus,\nC Kamera, L Ideallinie, Esc Pause", 14, UI.MUTED))

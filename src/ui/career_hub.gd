@@ -34,6 +34,16 @@ func _ready() -> void:
 		left.add_child(UI.label("%d Runden (%d %% Distanz)" % [laps, Settings.data.race_laps_percent], 16))
 		left.add_child(UI.button("Zum Rennen", func(): main.go("race", {"mode": "career", "track": tid, "laps": laps})))
 		left.add_child(UI.button("Setup", func(): main.go("setup", {"track": tid})))
+		var q := Career.quali_results()
+		if q.is_empty():
+			left.add_child(UI.button("Qualifying fahren (3 Runden)", func(): main.go("race", {"mode": "quali", "track": tid, "laps": 3})))
+			left.add_child(UI.button("Qualifying simulieren", func(): main.go("results", {"results": Career.run_quali(), "quali": true, "simulated": true})))
+		else:
+			var p := 0
+			for k in q.size():
+				if q[k].driver == Career.player_driver_id:
+					p = k + 1
+			left.add_child(UI.label("Startplatz %d  ·  Pole %s" % [p, UI.fmt_time(q[0].time)], 16))
 		left.add_child(UI.button("Rennen simulieren", func(): _simulate(tid)))
 	left.add_child(UI.button("Editor", func(): main.go("editor")))
 	left.add_child(UI.button("Einstellungen", func(): main.go("settings")))
