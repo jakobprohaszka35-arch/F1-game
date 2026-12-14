@@ -26,7 +26,7 @@ func _ready() -> void:
 	add_child(_http)
 	_http.request_completed.connect(_on_release_info)
 	# Im Editor und in Tests nicht nachfragen
-	if OS.has_feature("editor") or DisplayServer.get_name() == "headless":
+	if OS.has_feature("editor") or OS.has_feature("web") or DisplayServer.get_name() == "headless":
 		return
 	if Settings.data.get("check_updates", true):
 		check()
