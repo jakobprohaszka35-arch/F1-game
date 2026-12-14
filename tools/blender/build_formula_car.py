@@ -88,6 +88,12 @@ def materials():
     MATS["compound"] = make_mat("Tyre_Compound", srgb("#e8c21a"), 0.0, 0.7)
     MATS["cockpit"] = make_mat("Cockpit", srgb("#060708"), 0.0, 0.6)
     MATS["brake"] = make_mat("BrakeLight", srgb("#ff2020"), 0.0, 0.4, emission=srgb("#ff2020"))
+    # Fahrer: Anzug wird im Spiel in der Primärfarbe des Teams eingefärbt
+    MATS["suit"] = make_mat("suit", srgb("#c9ced6"), 0.0, 0.75)
+    MATS["visor"] = make_mat("visor", srgb("#0c1118"), 0.6, 0.08)
+    MATS["gloves"] = make_mat("gloves", srgb("#2a2c30"), 0.0, 0.8)
+    MATS["display"] = make_mat("display", srgb("#0b2a1a"), 0.0, 0.3, emission=srgb("#1ee07a"))
+    MATS["metal"] = make_mat("Metal", srgb("#9aa0a8"), 1.0, 0.25)
 
 
 def new_obj(name, bm, mat_keys, smooth=False):
@@ -236,11 +242,165 @@ def wheel(name, loc, radius, width, rim_r):
             f1.material_index = 1
             f2 = bm.faces.new((rim[k], rim[(k + 1) % n], c))
             f2.material_index = 1
+        # Zentralmutter (sechseckig) und fünf Speichen, ragen etwas aus der Felge
+        yc = y - side * 0.03
+        nut_in = [bm.verts.new(Vector((0.055 * math.cos(math.pi * k / 3), yc - side * 0.002,
+                                       0.055 * math.sin(math.pi * k / 3)))) for k in range(6)]
+        nut_out = [bm.verts.new(Vector((0.045 * math.cos(math.pi * k / 3), yc + side * 0.045,
+                                        0.045 * math.sin(math.pi * k / 3)))) for k in range(6)]
+        for k in range(6):
+            f = bm.faces.new((nut_in[k], nut_in[(k + 1) % 6], nut_out[(k + 1) % 6], nut_out[k]))
+            f.material_index = 3
+        f = bm.faces.new(nut_out)
+        f.material_index = 3
+        for s in range(5):
+            a = 2 * math.pi * s / 5 + 0.3
+            d = Vector((math.cos(a), 0, math.sin(a)))
+            t = Vector((-math.sin(a), 0, math.cos(a)))
+            r0, r1, hw = 0.06, rim_r * 0.92, 0.018
+            q = [d * r0 + t * hw, d * r1 + t * hw * 0.7, d * r1 - t * hw * 0.7, d * r0 - t * hw]
+
+            def on_disc(p, lift):  # Felgenscheibe ist ein flacher Kegel von der Mitte zum Rand
+                return yc + (y - yc) * (p.length / rim_r) + side * lift
+            lo = [bm.verts.new(p + Vector((0, on_disc(p, -0.004), 0))) for p in q]
+            hi = [bm.verts.new(p + Vector((0, on_disc(p, 0.012), 0))) for p in q]
+            for k in range(4):
+                f = bm.faces.new((lo[k], lo[(k + 1) % 4], hi[(k + 1) % 4], hi[k]))
+                f.material_index = 1
+            f = bm.faces.new(hi)
+            f.material_index = 1
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    ob = new_obj(name, bm, ["tyre", "rim", "compound"], smooth=True)
+    ob = new_obj(name, bm, ["tyre", "rim", "compound", "carbon"], smooth=True)
     ob.location = loc
     ob.data.polygons.foreach_set("use_smooth", [True] * len(ob.data.polygons))
     return ob
+
+
+def helmet():
+    """Runder Helm, vorne oben ein Visierband (Material visor, nicht Teil der Helm UVs)."""
+    ob = loft("Helmet", [
+        (0.065, 0.035, 0.81, 0.87, 2.0),
+        (0.045, 0.085, 0.75, 0.94, 2.1),
+        (0.00, 0.118, 0.725, 0.985, 2.2),
+        (-0.08, 0.134, 0.72, 1.000, 2.2),
+        (-0.17, 0.130, 0.72, 0.995, 2.2),
+        (-0.25, 0.108, 0.73, 0.970, 2.2),
+        (-0.30, 0.070, 0.75, 0.920, 2.1),
+        (-0.32, 0.030, 0.79, 0.870, 2.0),
+    ], mat="helmet", n=20)
+    me = ob.data
+    me.materials.append(MATS["visor"])
+    # Flächen der Loft: Abschnitt s, Winkelschritt i (Reihenfolge wie in loft()), danach die Deckel
+    n = 20
+    for p in me.polygons:
+        if p.index >= 7 * n:
+            p.material_index = 1 if p.index == 7 * n else 0   # vorderer Deckel = Visier
+            continue
+        s, i = divmod(p.index, n)
+        a = 2 * math.pi * (i + 0.5) / n
+        if s <= 2 and -0.3 < math.sin(a) < 0.72:
+            p.material_index = 1
+    return ob
+
+
+def cyl_y(name, center, radius, depth, mat, segs=12):
+    """Zylinder mit Achse entlang Y."""
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=segs, radius1=radius, radius2=radius, depth=depth)
+    for v in bm.verts:
+        v.co = Vector((v.co.x, v.co.z, v.co.y)) + Vector(center)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return new_obj(name, bm, [mat], smooth=True)
+
+
+def driver_parts():
+    """Fahrer: Schultern und Arme im Anzug, Handschuhe, HANS, Lenkrad mit Display."""
+    out = []
+    # Oberkörper, schaut nur mit den Schultern aus dem Cockpit
+    out.append(loft("Torso", [
+        (0.06, 0.15, 0.56, 0.76, 3.0),
+        (-0.06, 0.21, 0.56, 0.825, 3.2),
+        (-0.20, 0.20, 0.56, 0.815, 3.0),
+        (-0.28, 0.12, 0.56, 0.74, 2.6),
+    ], mat="suit", n=12))
+    # HANS Kragen hinter dem Helm
+    out.append(loft("HANS", [
+        (-0.10, 0.15, 0.74, 0.79, 2.4),
+        (-0.24, 0.15, 0.74, 0.82, 2.6),
+        (-0.30, 0.10, 0.74, 0.80, 2.4),
+    ], mat="carbon", n=10))
+    # Arme von den Schultern zum Lenkrad
+    for side in (1, -1):
+        sh = Vector((-0.02, side * 0.17, 0.75))
+        el = Vector((0.18, side * 0.20, 0.70))
+        hand = Vector((0.33, side * 0.115, 0.74))
+        out.append(tube(f"Arm_{side}", [sh, el, hand], 0.038, "suit", n=8))
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.04)
+        for v in bm.verts:
+            v.co = Vector((v.co.x * 1.2, v.co.y, v.co.z * 0.9)) + hand + Vector((0.02, 0, 0))
+        out.append(new_obj(f"Glove_{side}", bm, ["gloves"], smooth=True))
+    # Lenkrad: Platte mit Griffen und Display
+    out.append(box("Wheel_Plate", (0.03, 0.20, 0.11), (0.38, 0, 0.75), "carbon", bevel=0.01))
+    for side in (1, -1):
+        out.append(box(f"Wheel_Grip_{side}", (0.05, 0.05, 0.15), (0.37, side * 0.12, 0.745), "gloves"))
+    out.append(box("Wheel_Display", (0.006, 0.09, 0.05), (0.362, 0, 0.775), "display"))
+    out.append(tube("Steering_Column", [Vector((0.40, 0, 0.74)), Vector((0.70, 0, 0.62))], 0.018, "carbon", n=6))
+    return out
+
+
+def detail_parts():
+    """Kleinteile ohne Lackierungsmaterial, damit die Lackierungsvorlage gleich bleibt."""
+    out = []
+    # Nasenspitze: Pitotrohr und Kameras seitlich an der Nase
+    out.append(tube("Pitot", [Vector((3.04, 0, 0.21)), Vector((3.22, 0, 0.215))], 0.006, "metal", n=5))
+    for side in (1, -1):
+        out.append(box(f"NoseCam_{side}", (0.10, 0.025, 0.035), (2.40, side * 0.155, 0.33), "carbon"))
+    # Leitbleche unter dem Frontflügel
+    for y in (0.30, 0.55):
+        for side in (1, -1):
+            out.append(box(f"FW_Strake_{side}_{y}", (0.36, 0.008, 0.12), (3.05, side * y, 0.06), "carbon"))
+    # Bargeboards / Bodenleitbleche vor den Seitenkästen
+    for k, x in enumerate((1.12, 0.98, 0.84)):
+        for side in (1, -1):
+            out.append(box(f"Bargeboard_{k}_{side}", (0.12, 0.008, 0.16 - k * 0.025),
+                           (x, side * (0.58 + k * 0.035), 0.13), "carbon"))
+    # Aufhängung: Radträger mit Bremsbelüftung, Schubstange und Spurstange
+    for x, track, zc in ((WHEELBASE_HALF, TRACK_F, R_F), (-WHEELBASE_HALF, TRACK_R, R_R)):
+        w = W_F if x > 0 else W_R
+        for side in (1, -1):
+            yi = side * (track - w / 2 - 0.05)
+            out.append(box(f"Upright_{x}_{side}", (0.10, 0.05, 0.26), (x, yi, zc), "carbon"))
+            out.append(box(f"BrakeDuct_{x}_{side}", (0.16, 0.05, 0.10),
+                           (x + (0.10 if x > 0 else -0.10), yi, zc - 0.02), "carbon"))
+            body_x = x - 0.25 if x > 0 else x + 0.25
+            out.append(tube(f"Pushrod_{x}_{side}", [Vector((x, yi - side * 0.04, zc - 0.10)),
+                                                    Vector((body_x, side * 0.14, zc + 0.14))],
+                            0.014, "carbon", n=6))
+            if x > 0:
+                out.append(tube(f"TrackRod_{side}", [Vector((x + 0.12, side * 0.22, zc + 0.02)),
+                                                     Vector((x + 0.08, yi, zc + 0.02))], 0.012, "carbon", n=6))
+    # Spiegelglas hinten an den Spiegeln
+    for side in (1, -1):
+        out.append(box(f"MirrorGlass_{side}", (0.005, 0.12, 0.055), (0.418, side * 0.50, 0.78), "metal"))
+    # Antennen
+    out.append(tube("Antenna_Nose", [Vector((1.30, 0.10, 0.58)), Vector((1.30, 0.10, 0.70))], 0.006, "carbon", n=4))
+    out.append(tube("Antenna_Rear", [Vector((-1.20, 0, 0.83)), Vector((-1.26, 0, 0.95))], 0.006, "carbon", n=4))
+    # Auspuff mittig unter dem Heckflügel, daneben die Wastegate Rohre
+    out.append(tube("Exhaust", [Vector((-2.05, 0, 0.50)), Vector((-2.38, 0, 0.53))], 0.055, "metal", n=10))
+    for side in (1, -1):
+        out.append(tube(f"Wastegate_{side}", [Vector((-2.05, side * 0.09, 0.47)),
+                                              Vector((-2.30, side * 0.09, 0.49))], 0.022, "metal", n=6))
+    # Gehäuse für Regen und Bremslicht, Crashelement
+    out.append(box("RainLightHousing", (0.05, 0.14, 0.09), (-2.43, 0, 0.29), "carbon"))
+    # DRS Aktuator zwischen Hauptblatt und Klappe
+    out.append(box("DRS_Actuator", (0.12, 0.05, 0.14), (-2.42, 0, 0.93), "carbon"))
+    # Kühlschlitze an den Endplatten des Heckflügels
+    for side in (1, -1):
+        for k in range(4):
+            out.append(box(f"Louvre_{side}_{k}", (0.20, 0.006, 0.018),
+                           (-2.40, side * 0.523, 0.86 - k * 0.06), "cockpit"))
+    return out
 
 
 # ---------------------------------------------------------------- Auto
@@ -304,12 +464,7 @@ def build_car():
         (0.05, 0.24, 0.66, 0.79, 3.0),
         (-0.30, 0.20, 0.66, 0.82, 3.0),
     ], mat="cockpit", n=12))
-    parts.append(loft("Helmet", [
-        (0.05, 0.08, 0.72, 0.90, 2.0),
-        (-0.08, 0.13, 0.72, 0.98, 2.0),
-        (-0.24, 0.12, 0.72, 0.96, 2.0),
-        (-0.32, 0.06, 0.74, 0.88, 2.0),
-    ], mat="helmet", n=12))
+    parts.append(helmet())
 
     # Halo
     halo_pts = [Vector((0.55, 0, 0.74)), Vector((0.40, 0, 0.92)), Vector((0.15, 0, 0.98))]
@@ -370,6 +525,9 @@ def build_car():
 
     # Bremslicht (eigenes Objekt, im Spiel ein und ausblenden), am Crashelement
     parts.append(box("BrakeLight", (0.03, 0.10, 0.06), (-2.46, 0, 0.29), "brake"))
+    # Neue Teile erst hier anhängen: die Flächen der Lackierung behalten so ihre Reihenfolge
+    parts.extend(driver_parts())
+    parts.extend(detail_parts())
 
     # Rumpf zusammenführen, bewegliche Teile bleiben getrennt
     body_parts = [p for p in parts if p.name != "BrakeLight"]
@@ -589,6 +747,9 @@ def render_preview(path):
         remap = {"livery": preview_livery_mat(cols, i), "helmet": MATS["helmet"].copy()}
         remap["helmet"].node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = \
             (*srgb(cols["accent"]), 1)
+        remap["suit"] = MATS["suit"].copy()   # wie CarVisual: Anzug in der Primärfarbe
+        remap["suit"].node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = \
+            (*srgb(cols["primary"]), 1)
         for ch in car.children:
             for slot in ch.material_slots:
                 if slot.material and slot.material.name in remap:
@@ -625,6 +786,15 @@ def render_preview(path):
     path.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.render.render(write_still=True)
     print(f"[car] Vorschau: {path}")
+    # Nahaufnahme von Cockpit und Fahrer des vorderen Autos
+    cam.data.lens = 55
+    cam.location = (2.4, -2.6 - 2.6, 2.3)
+    target = Vector((-0.1, -2.6, 0.75))
+    cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
+    detail = path.with_name(path.stem + "_detail" + path.suffix)
+    sc.render.filepath = str(detail)
+    bpy.ops.render.render(write_still=True)
+    print(f"[car] Vorschau: {detail}")
 
 
 def main():
