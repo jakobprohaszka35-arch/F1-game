@@ -196,7 +196,9 @@ func _handle_traffic(dt: float, others: Array, v: float) -> void:
 func _check_recovery(dt: float, v: float) -> void:
 	var wrong_way := car.forward().dot(track.tangent[idx]) < 0.2
 	var off := absf(track.lateral(car.pos, idx)) > track.width * 0.5 + 3.0
-	if (v < 4.0 or wrong_way) and (wrong_way or off or v < 1.0):
+	# Steht die KI nur, weil vorne jemand steht (Start, Stau), ist sie nicht hängengeblieben
+	var waiting := _follow_v < 3.0 and not wrong_way and not off
+	if (v < 4.0 or wrong_way) and (wrong_way or off or v < 1.0) and not waiting:
 		_stuck_t += dt
 	else:
 		_stuck_t = 0.0

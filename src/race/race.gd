@@ -201,7 +201,9 @@ func _sim_step(dt: float) -> void:
 			if PitLane.ai_wants_stop(e.car, e.pit, e.lap, laps, e.pit_plan):
 				e.pit.requested = true
 				e.pit.compound = "hard" if laps - e.lap > laps * 0.45 else "medium"
-		if e.ai and not e.finished:
+		if state == "countdown":
+			pass   # KI erst nach dem Start rechnen, sonst hält sie stehende Autos für hängengeblieben
+		elif e.ai and not e.finished:
 			e.ai.update(dt, cars)
 		elif e.ai and e.finished:
 			e.ai.update(dt, cars)
@@ -209,6 +211,7 @@ func _sim_step(dt: float) -> void:
 		if state == "countdown":
 			e.car.in_throttle = 0.0
 			e.car.in_brake = 1.0
+			e.car.in_steer = 0.0
 	for e in entries:
 		var team_id: String = e.team.get("id", "")
 		if state != "countdown" and pit.update(e.pit, e.car, team_id, dt, rng):
