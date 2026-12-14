@@ -33,6 +33,7 @@ func test_car_model() -> void:
 	check(cv.brake_glow != null and not cv.brake_glow.visible, "Bremslicht gefunden und aus")
 	var livery_found := false
 	var helmet_found := false
+	var suit_ok := false
 	for mi in cv.find_children("*", "MeshInstance3D", true, false):
 		for i in mi.mesh.get_surface_count():
 			var o: Material = mi.get_surface_override_material(i)
@@ -41,8 +42,11 @@ func test_car_model() -> void:
 			var src: Material = mi.mesh.surface_get_material(i)
 			if src != null and src.resource_name.to_lower() == "helmet":
 				helmet_found = true
+			if src != null and src.resource_name.to_lower() == "suit" and o is BaseMaterial3D:
+				suit_ok = (o as BaseMaterial3D).albedo_color.is_equal_approx(Color("#1b2a6b"))
 	check(livery_found, "Material livery mit Lackierungs Shader")
 	check(helmet_found, "Material helmet vorhanden")
+	check(suit_ok, "Fahreranzug (Material suit) in der Primärfarbe")
 	cv.set_tyre_compound("soft")
 	check(cv._compound_mats.size() == 4, "Reifenmischung auf 4 Rädern umfärbbar")
 	# Mod Textur statt Teamfarben

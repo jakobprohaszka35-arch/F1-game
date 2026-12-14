@@ -10,6 +10,8 @@ const LIVERY_SHADER := preload("res://src/race/livery.gdshader")
 const MAT_LIVERY := "livery"
 const MAT_HELMET := "helmet"
 const MAT_COMPOUND := "tyre_compound"
+## Fahreranzug, wird in der Primärfarbe des Teams eingefärbt
+const MAT_SUIT := "suit"
 
 ## Farben der Reifenmischungen für den Streifen auf der Reifenflanke
 const COMPOUND_COLORS := {
@@ -139,6 +141,13 @@ func _apply_materials(mi: MeshInstance3D, livery: Dictionary, livery_tex: Textur
 			else:
 				hm.albedo_color = livery["accent"]
 			mi.set_surface_override_material(i, hm)
+		elif mname == MAT_SUIT:
+			var su := src.duplicate() as BaseMaterial3D
+			if su == null:
+				continue
+			su.vertex_color_use_as_albedo = false
+			su.albedo_color = livery["primary"]
+			mi.set_surface_override_material(i, su)
 
 
 ## Färbt den Streifen auf allen Reifen um, z. B. nach einem Boxenstopp.

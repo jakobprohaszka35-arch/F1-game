@@ -80,6 +80,7 @@ def materials():
     mat("flag", "flag", "#f2c21a", 0.0, 0.7)           # Flagge am Streckenposten, umfärbbar
     mat("light_off", "start_light", "#2a0606", 0.0, 0.3, emission="#000000")
     mat("asphalt", "asphalt", "#3a3c40", 0.0, 0.9)
+    mat("lamp", "lamp", "#fff6d8", 0.0, 0.2, emission="#fff1c2")   # Scheinwerfer, leuchtet
 
 
 # ---------------------------------------------------------------- Grundkörper
@@ -383,6 +384,164 @@ def start_gantry():
     return r
 
 
+# 7 Segment Ziffern aus Quadern, Segmente a b c d e f g
+SEG = {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd",
+       "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg"}
+
+
+def digits(text, x0, z0, h, y, key, parent, mirror_x=None):
+    """Ziffern auf einer Fläche bei y, linke untere Ecke x0, z0, Höhe h. Von +Y aus gesehen liegt
+    +X links, darum mit mirror_x um diese Achse spiegeln, damit die Zahl richtig herum steht."""
+    w, t = h * 0.55, h * 0.12
+    for k, ch in enumerate(text):
+        x = x0 + k * (w + h * 0.25)
+        segs = {
+            "a": ((x, z0 + h - t), (x + w, z0 + h)), "g": ((x, z0 + h / 2 - t / 2), (x + w, z0 + h / 2 + t / 2)),
+            "d": ((x, z0), (x + w, z0 + t)), "f": ((x, z0 + h / 2), (x + t, z0 + h)),
+            "b": ((x + w - t, z0 + h / 2), (x + w, z0 + h)), "e": ((x, z0), (x + t, z0 + h / 2)),
+            "c": ((x + w - t, z0), (x + w, z0 + h / 2)),
+        }
+        for s in SEG[ch]:
+            (ax, az), (bx, bz) = segs[s]
+            if mirror_x is not None:
+                ax, bx = 2 * mirror_x - bx, 2 * mirror_x - ax
+            box("digit", (ax, y, az), (bx, y + 0.01, bz), key, parent)
+
+
+def _distance_board(meters):
+    """Bremspunkt Tafel 1,4 x 1,1 m auf zwei Pfosten, Zahl zur Strecke (+Y)."""
+    r = root(f"distance_board_{meters}")
+    for x in (0.15, 1.25):
+        box("leg", (x - 0.04, -0.12, 0), (x + 0.04, -0.04, 1.0), "post", r)
+    box("panel", (0, -0.06, 0.9), (1.4, 0.0, 2.0), "stripe_w", r)
+    box("rim", (0, -0.08, 0.88), (1.4, -0.06, 2.02), "frame", r)
+    digits(str(meters), 0.16, 1.15, 0.6, 0.0, "frame", r, mirror_x=0.7)
+    return r
+
+
+@part
+def distance_board_100():
+    """Bremspunkt Tafel 100 m."""
+    return _distance_board(100)
+
+
+@part
+def distance_board_200():
+    """Bremspunkt Tafel 200 m."""
+    return _distance_board(200)
+
+
+@part
+def distance_board_300():
+    """Bremspunkt Tafel 300 m."""
+    return _distance_board(300)
+
+
+@part
+def footbridge():
+    """Fußgängerbrücke quer über die Strecke, Spannweite 30 m (x 0 bis 30) wie die Startampel.
+    Werbefläche auf beiden Seiten (Material billboard, UV 0..1)."""
+    r = root("footbridge")
+    S, Z = 30.0, 6.0
+    # Treppentürme an beiden Enden
+    for x0 in (-3.0, S):
+        box("tower", (x0, -1.6, 0), (x0 + 3.0, 1.6, Z + 3.0), "wall", r)
+        box("tower_glass", (x0 + 0.3, 1.6, 1.0), (x0 + 2.7, 1.63, Z + 2.5), "glass", r)
+        box("tower_roof", (x0 - 0.2, -1.8, Z + 3.0), (x0 + 3.2, 1.8, Z + 3.3), "roof", r)
+    # Fachwerkträger: Unter und Obergurt, Pfosten, Diagonalen
+    box("deck", (0, -1.4, Z), (S, 1.4, Z + 0.3), "frame", r)
+    box("walk", (0, -1.2, Z + 0.3), (S, 1.2, Z + 0.32), "concrete", r)
+    box("roof", (0, -1.6, Z + 2.8), (S, 1.6, Z + 3.0), "roof", r)
+    for y in (-1.3, 1.3):
+        box("top_chord", (0, y - 0.1, Z + 2.6), (S, y + 0.1, Z + 2.8), "frame", r)
+        for k in range(11):
+            x = k * S / 10
+            box("strut", (x - 0.08, y - 0.08, Z + 0.3), (x + 0.08, y + 0.08, Z + 2.6), "frame", r)
+        box("glass_side", (0, y - 0.02, Z + 1.3), (S, y + 0.02, Z + 2.6), "glass", r)
+    # Werbebänder unter dem Geländer, Seite zur anrollenden Strecke und Rückseite
+    for y, flip in ((1.42, False), (-1.42, True)):
+        bm = bmesh.new()
+        ya = y
+        pts = [(0.3, ya, Z + 0.35), (S - 0.3, ya, Z + 0.35), (S - 0.3, ya, Z + 1.25), (0.3, ya, Z + 1.25)]
+        if flip:
+            pts = list(reversed(pts))
+        f = bm.faces.new([bm.verts.new(p) for p in pts])
+        uv = bm.loops.layers.uv.new("UVMap")
+        uvs = [(0, 0), (1, 0), (1, 1), (0, 1)]
+        if flip:
+            uvs = [(0, 1), (1, 1), (1, 0), (0, 0)]
+            uvs = [(1 - u, 1 - v) for u, v in uvs]
+        for loop, (u, v) in zip(f.loops, uvs):
+            loop[uv].uv = (u, v)
+        o = _obj("banner", bm, ["billboard"])
+        o.parent = r
+    return r
+
+
+@part
+def tv_tower():
+    """Kameraturm: Gerüst 5 m mit Plattform, Kamera und Sonnenschirm."""
+    r = root("tv_tower")
+    H = 5.0
+    for x in (0.0, 2.0):
+        for y in (-2.0, 0.0):
+            box("leg", (x - 0.06, y - 0.06, 0), (x + 0.06, y + 0.06, H), "post", r)
+    for z in (1.6, 3.2):
+        box("brace_x", (0, -0.04, z), (2.0, 0.04, z + 0.08), "post", r)
+        box("brace_x2", (0, -2.04, z), (2.0, -1.96, z + 0.08), "post", r)
+        box("brace_y", (-0.04, -2.0, z), (0.04, 0.0, z + 0.08), "post", r)
+        box("brace_y2", (1.96, -2.0, z), (2.04, 0.0, z + 0.08), "post", r)
+    box("platform", (-0.2, -2.2, H), (2.2, 0.2, H + 0.12), "frame", r)
+    box("rail_front", (-0.2, 0.15, H + 0.12), (2.2, 0.2, H + 1.1), "stripe_w", r)
+    box("cam_body", (0.8, -0.6, H + 1.0), (1.3, -0.1, H + 1.3), "frame", r)
+    cyl("cam_lens", (1.05, 0.05, H + 1.15), 0.1, 0.35, "glass", axis="Y", segs=10, parent=r)
+    box("tripod", (1.0, -0.4, H + 0.12), (1.1, -0.3, H + 1.0), "post", r)
+    box("operator", (0.85, -1.2, H + 0.12), (1.25, -0.9, H + 1.6), "flag", r)
+    cyl("umbrella_pole", (1.0, -1.0, H + 1.6), 0.03, 1.6, "post", segs=6, parent=r)
+    cyl("umbrella", (1.0, -1.0, H + 2.6), 1.3, 0.4, "stripe_r", segs=12, parent=r, r2=0.05, smooth=False)
+    return r
+
+
+@part
+def floodlight():
+    """Flutlichtmast 18 m mit Scheinwerferfeld zur Strecke (+Y)."""
+    r = root("floodlight")
+    cyl("mast", (0, 0, 9.0), 0.28, 18.0, "post", segs=10, parent=r, r2=0.16)
+    box("base", (-0.6, -0.6, 0), (0.6, 0.6, 0.4), "concrete", r)
+    box("frame", (-1.8, 0.1, 17.0), (1.8, 0.3, 19.4), "frame", r)
+    for i in range(4):
+        for j in range(3):
+            x = -1.35 + i * 0.9
+            z = 17.4 + j * 0.75
+            cyl("lamp", (x, 0.35, z), 0.3, 0.12, "lamp", axis="Y", segs=10, parent=r)
+    return r
+
+
+@part
+def paddock_tent():
+    """Hospitality Zelt im Fahrerlager, 10 x 6 m, Dachrand in Teamfarbe (team_color)."""
+    r = root("paddock_tent")
+    W, D, H = 10.0, 6.0, 2.6
+    box("floor", (0, -D, 0), (W, 0, 0.15), "frame", r)
+    for x in (0.1, W / 2, W - 0.1):
+        for y in (-D + 0.1, -0.1):
+            box("pole", (x - 0.05, y - 0.05, 0.15), (x + 0.05, y + 0.05, H), "post", r)
+    box("valance", (0, -D, H - 0.4), (W, 0, H), "team", r)
+    box("back_wall", (0, -D, 0.15), (W, -D + 0.05, H - 0.4), "roof", r)
+    bm = bmesh.new()
+    v = [bm.verts.new(p) for p in [(0, -D, H), (W, -D, H), (W, 0, H), (0, 0, H),
+                                   (0, -D / 2, H + 1.4), (W, -D / 2, H + 1.4)]]
+    for f in ((v[0], v[1], v[5], v[4]), (v[4], v[5], v[2], v[3]), (v[0], v[4], v[3]), (v[1], v[2], v[5])):
+        bm.faces.new(f)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    o = _obj("roof", bm, ["roof"])
+    o.parent = r
+    for x in (2.0, 5.0, 8.0):
+        cyl("table", (x, -3.0, 0.9), 0.45, 0.05, "roof", segs=10, parent=r)
+        cyl("table_leg", (x, -3.0, 0.5), 0.04, 0.75, "post", segs=6, parent=r)
+    return r
+
+
 # ---------------------------------------------------------------- Ausgabe
 
 def export(r, path):
@@ -401,10 +560,15 @@ def render_preview(roots, path):
         "billboard": (24, 0), "marshal_post": (32, 0),
         "bush": (36, 0), "tree_round": (40, -2), "tree_pine": (46, -3),
         "grandstand": (0, -12), "pit_garage": (26, -10), "start_gantry": (0, 8),
+        "distance_board_300": (50, 0), "distance_board_200": (52.5, 0), "distance_board_100": (55, 0),
+        "tv_tower": (58, -1), "floodlight": (14, -24), "paddock_tent": (52, -10),
+        "footbridge": (66, -12),
     }
     for name, r in roots.items():
         px, py = layout.get(name, (x, -30))
         r.location = (px, py, 0)
+        if name == "footbridge":
+            r.rotation_euler = (0, 0, math.radians(90))   # quer über die Straße
         if name == "pit_garage":
             for k in (1, 2):
                 c = r.copy()
@@ -430,10 +594,10 @@ def render_preview(roots, path):
     world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.55, 0.65, 0.8, 1)
     bpy.context.scene.world = world
     cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam"))
-    cam.data.lens = 24
+    cam.data.lens = 18
     bpy.context.collection.objects.link(cam)
-    cam.location = (26, 38, 20)
-    tgt = Vector((24, -4, 1.0))
+    cam.location = (38, 44, 22)
+    tgt = Vector((36, -6, 1.0))
     cam.rotation_euler = (tgt - cam.location).to_track_quat("-Z", "Y").to_euler()
     sc = bpy.context.scene
     sc.camera = cam

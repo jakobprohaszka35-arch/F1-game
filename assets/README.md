@@ -25,7 +25,9 @@ Ohne `--out` landet die Datei in `assets/models/cars/formula_car.glb`. `--previe
 * Blender +X ist vorne, +Z oben. In Godot ist dann +X vorne und +Y oben, wie in `src/race/car_visual.gd`.
 * Ursprung in der Mitte zwischen den Achsen, auf Bodenhöhe. Radstand 3,6 m.
 * Karosserie hat das Material `livery` mit eigener UV Abwicklung für eine 2048x2048 Textur. Ohne Textur sind die Vertexfarben eine Maske (Rot = Primär, Grün = Sekundär, Blau = Akzent), die `src/race/livery.gdshader` mit den `colors` aus `data/teams.json` einfärbt.
-* Helm hat das Material `helmet` mit eigenen UVs. Einen Fahreranzug gibt es noch nicht, vom Fahrer sieht man nur den Helm.
+* Helm hat das Material `helmet` mit eigenen UVs, vorne ein Visierband mit Material `visor` (nicht Teil der Helm UVs).
+* Fahrer im Cockpit: Schultern und Arme mit Material `suit`, das `CarVisual` in der Primärfarbe des Teams einfärbt. Dazu Handschuhe (`gloves`), Lenkrad mit Display (`display`) und HANS Kragen.
+* Kleinteile (Radträger, Bremsbelüftung, Schubstangen, Auspuff, DRS, Leitbleche) haben nur feste Materialien wie `Carbon` oder `Metal`. So bleibt die Lackierungsvorlage gleich, alte `livery.png` Mods passen weiter.
 * Reifen haben auf der Flanke das Material `Tyre_Compound`, `CarVisual.set_tyre_compound("soft")` färbt es um.
 * Räder sind eigene Objekte `Wheel_FL`, `Wheel_FR`, `Wheel_RL`, `Wheel_RR` mit Ursprung in der Nabe, Achse entlang Blender Y.
 * Bremslicht ist ein eigenes Objekt `BrakeLight`.
@@ -56,3 +58,10 @@ Ursprung auf Bodenhöhe, Blender +X entlang der Strecke. Die Seite zur Strecke z
 | `pit_garage.glb` | 8 m Modul, 14 m tief | Boxengarage, aneinanderreihen, Teamfarbe Material `team_color` |
 | `pit_wall.glb` | 4 m Segment | Boxenmauer mit Kommandostand, Dach Material `team_color` |
 | `start_gantry.glb` | 20 m Spannweite (x 0 bis 20) | Startampel, Lampen `Light_1` bis `Light_5` einzeln, Material `start_light` |
+| `distance_board_100.glb`, `_200`, `_300` | 1,4 m breit | Bremspunkt Tafeln mit Zahl, 100 bis 300 m vor dem Ende langer Geraden |
+| `footbridge.glb` | 30 m Spannweite (x 0 bis 30) | Fußgängerbrücke quer über die Strecke, Treppentürme außerhalb, Werbeband Material `billboard` |
+| `tv_tower.glb` | 2 x 2 m, 5 m hoch | Kameraturm mit Kameramann und Schirm, außen an Kurven |
+| `floodlight.glb` | 18 m hoch | Flutlichtmast, Scheinwerfer Material `lamp` (leuchtet) |
+| `paddock_tent.glb` | 10 x 6 m | Hospitality Zelt im Fahrerlager, Dachrand Material `team_color` |
+
+Neue Teile platziert `src/race/track_scenery.gd` als MultiMesh. Auf der Boxenseite zwischen Ein und Ausfahrt stehen keine Tafeln und Türme.
