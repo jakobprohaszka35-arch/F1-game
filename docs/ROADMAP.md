@@ -28,10 +28,12 @@ Erledigt:
 
 1. **Lenkrad Force Feedback**: GDExtension in C++ mit SDL3 Haptic (Konstantkraft, Dämpfer). Das Moment kommt schon fertig aus `car.ffb`. Ohne das fühlt sich ein Lenkrad tot an, darum Priorität 1.
 2. **Fahrphysik 2.0**: echte Radschlupf Berechnung mit Raddrehzahl statt Haftgrenzen Abfrage, Federung mit Bodenfreiheit (Unterboden Abtrieb hängt an der Fahrhöhe), Differential, Motorbremse.
-3. **Setup Menü**: Flügel, Bremsbalance, Differential, Federn, Reifendruck. Die Parameter gibt es in `car_base.json` großteils schon.
-4. **Rennwochenende**: Training, Qualifying, Boxenstopps mit Reifenwahl, Track Limits und Strafen, Safety Car.
+3. **Setup Menü**: erledigt für Flügel, Bremsbalance, Reifendruck, Übersetzung und Startreifen. Differenzial und Federn kommen mit Fahrphysik 2.0.
+4. **Rennwochenende**: Qualifying (fahren oder simulieren) und Boxenstopps mit Reifenwahl sind drin, ab 8 Runden gilt die Pflicht für zwei Mischungen. Offen: Training, Track Limits, Safety Car.
 5. **Bessere KI**: Zweikampf mit Seiten zumachen, Fehler unter Druck, Reifenschonen, Boxenstrategie.
-6. **Grafik**: echtes Automodell (Blender), Streckenrand mit Objekten, Tribünen, Wetter. Strecken Editor im Spiel.
+6. **Grafik**: Blender Automodell und Streckenbausatz (Leitplanken, Reifenstapel, Tribünen, Garagen, Startampel, Bäume) sind drin. Offen: Wetter, Strecken Editor im Spiel.
+
+7. **Ideen von Browser GP und LibreCorsa**: Sektorzeiten im HUD, Ladebalken mit Prozent, Quick Match (KI füllt freie Plätze auf), private Räume mit Code, Regen. LibreCorsa rechnet die Physik mit 500 Hz, wir mit 240 Hz am PC und 120 Hz im Browser.
 
 ## Später (0.5 und weiter)
 

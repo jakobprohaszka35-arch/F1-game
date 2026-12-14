@@ -110,7 +110,7 @@ static func hbox(parent: Control, sep: int = 12) -> HBoxContainer:
 	return h
 
 
-## Zeile "Beschriftung: Feld" für Formulare
+## Zeile "Label: field" für Formulare
 static func row(parent: Control, caption: String, field: Control) -> Control:
 	var h := hbox(parent, 8)
 	var l := label(caption, 16, MUTED)

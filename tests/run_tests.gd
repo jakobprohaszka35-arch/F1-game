@@ -19,6 +19,12 @@ func _initialize() -> void:
 		test_ai_lap(t)
 	test_career_roundtrip()
 	test_development()
+	test_livery_store()
+	test_scenery()
+	test_ai_brakes_for_stopped_car()
+	test_setup()
+	test_quali()
+	test_pit_stop()
 	print("== %d bestanden, %d fehlgeschlagen ==" % [passed, failed])
 	quit(1 if failed > 0 else 0)
 
@@ -166,6 +172,11 @@ func test_ai_lap(track_id: String) -> void:
 	check(max_lat > 2.5 and max_lat < 6.5, "%s: Querbeschleunigung %.1f g plausibel" % [tr.name, max_lat])
 	var v_avg := tr.length / flying if flying > 0 else 0.0
 	check(v_avg * 3.6 > 170.0 and v_avg * 3.6 < 260.0, "%s: Schnitt %.0f km/h in fliegender Runde %.2f s" % [tr.name, v_avg * 3.6, flying])
+	# Referenzrunde fürs Qualifying muss zur gefahrenen Runde passen (wenig Sprit, darum etwas schneller)
+	var ref := Weekend.compute_reference_lap(tr)
+	var bundled := Weekend.reference_lap(tr)
+	check(absf(bundled.lap / maxf(ref.lap, 1.0) - 1.0) < 0.005, "%s: data/ref_laps.json aktuell (%.2f s gegen %.2f s, sonst --gen-ref laufen lassen)" % [tr.name, bundled.lap, ref.lap])
+	check(flying > 0 and ref.lap > 0 and absf(ref.lap / flying - 1.0) < 0.03, "%s: Qualifying Referenz %.2f s passt zur Rennrunde %.2f s" % [tr.name, ref.lap, flying])
 
 
 func test_career_roundtrip() -> void:
@@ -200,3 +211,172 @@ func test_development() -> void:
 	career.apply_race_result(results)
 	check(career.round == 1 and int(career.drivers[0].points) == 25, "Punkte nach Rennen vergeben, Runde weitergezählt")
 	career.free()
+
+
+## Mod Import: PNG als Lackierung und ein glb als eigenes Automodell
+func test_livery_store() -> void:
+	LiveryStore.clear_cache()
+	var dir := LiveryStore.car_dir("testteam")
+	DirAccess.make_dir_recursive_absolute(dir)
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	img.fill(Color.ORANGE)
+	img.save_png(dir + "/livery.png")
+	var tex := LiveryStore.car_texture("testteam")
+	check(tex != null and tex.get_width() == 64, "Mod Lackierung livery.png wird geladen")
+	check(LiveryStore.car_texture("gibtsnicht") == null, "Ohne Mod Datei keine Textur (Teamfarben bleiben)")
+	var src := FileAccess.get_file_as_bytes("res://assets/models/cars/formula_car.glb")
+	if src.is_empty():
+		check(false, "formula_car.glb als Quelle für den Modell Test lesbar")
+		return
+	var f := FileAccess.open(dir + "/model.glb", FileAccess.WRITE)
+	f.store_buffer(src)
+	f.close()
+	var scene := LiveryStore.car_model("testteam")
+	var ok := false
+	if scene:
+		var n := scene.instantiate()
+		ok = n.find_child("Wheel_FL", true, false) != null
+		n.free()
+	check(ok, "Mod Modell model.glb wird zur Laufzeit geladen, Räder gefunden")
+	var vis := CarVisual.new()
+	vis.build({"primary": "#ff0000"}, 7, "Test Fahrer", tex, null, scene)
+	check(vis.uses_model and vis.all_wheels.size() == 4, "CarVisual baut das Mod Modell mit 4 Rädern")
+	vis.free()
+	DirAccess.remove_absolute(dir + "/livery.png")
+	DirAccess.remove_absolute(dir + "/model.glb")
+	DirAccess.remove_absolute(dir)
+	LiveryStore.clear_cache()
+
+
+## Streckenumgebung: Begrenzung rundum, Tribünen, Bäume nicht auf der Strecke
+func test_scenery() -> void:
+	var t := Track.load_from("res://data/tracks/inntalring.json")
+	var sc := TrackScenery.new()
+	sc.build(t, [Color.RED, Color.BLUE])
+	var barriers: int = sc.counts.get("barrier_armco", 0) + sc.counts.get("tyre_wall", 0) + sc.counts.get("concrete_wall", 0)
+	check(barriers == t.count() * 2, "Begrenzung auf beiden Seiten lückenlos (%d Segmente)" % barriers)
+	check(sc.counts.get("grandstand_modules", 0) >= 2, "Tribünen an den Geraden (%d Module)" % sc.counts.get("grandstand_modules", 0))
+	check(sc.start_lights.size() == 5, "Startampel mit 5 Lampen")
+	var trees := 0
+	var too_close := 0
+	var clear := t.width * 0.5 + t.runoff
+	# Transforms aus der Bauliste, der Dummy Renderer im Headless Modus speichert keine MultiMesh Daten
+	for part in sc._batches:
+		if part.begins_with("tree") or part == "bush":
+			for xf in sc._batches[part]:
+				trees += 1
+				var o: Vector3 = xf.origin
+				var p := Vector2(o.x, -o.z)
+				var i := t.nearest(p)
+				if p.distance_to(t.center[i]) < clear:
+					too_close += 1
+	check(trees > 200 and too_close == 0, "%d Bäume, keiner innerhalb der Mauern (%d zu nah)" % [trees, too_close])
+	sc.free()
+
+
+## Ein stehendes Auto auf der Ideallinie: die KI dahinter muss bremsen oder ausweichen
+func test_ai_brakes_for_stopped_car() -> void:
+	var t := Track.load_from("res://data/tracks/inntalring.json")
+	var blocker := CarSim.new()
+	var car := CarSim.new()
+	var i0 := 10
+	var i1 := 60   # 200 m weiter
+	car.pos = t.center[i0] + t.normal[i0] * t.line_off[i0]
+	car.psi = t.tangent[i0].angle()
+	car.vx = 60.0
+	blocker.pos = t.center[i1] + t.normal[i1] * t.line_off[i1]
+	blocker.psi = t.tangent[i1].angle()
+	var ai := AIDriver.new(car, t, {"pace": 90})
+	var hit := false
+	for k in int(8.0 / DT):
+		for c in [car, blocker]:
+			var j := t.nearest(c.pos)
+			c.track_s = t.progress(c.pos, j)
+			c.track_lat = t.lateral(c.pos, j)
+		ai.update(DT, [car, blocker])
+		blocker.in_brake = 1.0
+		car.step(DT)
+		blocker.step(DT)
+		if car.pos.distance_to(blocker.pos) < 3.0 and absf(car.track_lat - blocker.track_lat) < 1.9:
+			hit = true
+			break
+	check(not hit, "KI fährt nicht in ein stehendes Auto (Abstand am Ende %.0f m)" % car.pos.distance_to(blocker.pos))
+
+
+## Setup: Flügel, Druck und Übersetzung wirken in die richtige Richtung
+func test_setup() -> void:
+	var base := CarSim.load_json("res://data/car_base.json")
+	var std := CarSim.new(base, {})
+	CarSetup.new().apply(std)
+	var hi := CarSim.new(base, {})
+	var s := CarSetup.new()
+	s.rear_wing = 11
+	s.front_wing = 11
+	s.apply(hi)
+	check(hi.cla > std.cla * 1.15 and hi.cda > std.cda, "Mehr Flügel: mehr Abtrieb (%.2f statt %.2f) und mehr Luftwiderstand" % [hi.cla, std.cla])
+	check(CarSetup.vmax_estimate(hi) < CarSetup.vmax_estimate(std) - 3.0, "Mehr Flügel: niedrigere Höchstgeschwindigkeit (%d statt %d km/h)" % [int(CarSetup.vmax_estimate(hi) * 3.6), int(CarSetup.vmax_estimate(std) * 3.6)])
+	var fw := CarSim.new(base, {})
+	var s2 := CarSetup.new()
+	s2.front_wing = 10
+	s2.apply(fw)
+	check(fw.aero_bal > std.aero_bal, "Mehr Frontflügel verschiebt die Balance nach vorne")
+	var lowp := CarSim.new(base, {})
+	var s3 := CarSetup.new()
+	s3.pressure_f = 21.0
+	s3.pressure_r = 19.5
+	s3.brake_bias = 60.0
+	s3.apply(lowp)
+	check(lowp._tire_grip(0) > std._tire_grip(0) and absf(lowp.brake_bias - 0.60) < 0.001, "Weniger Reifendruck mehr Grip, Bremsbalance übernommen")
+	var d := CarSetup.from_dict({"rear_wing": 99, "brake_bias": 58.5}).to_dict()
+	check(int(d.rear_wing) == 11 and absf(d.brake_bias - 58.5) < 0.01, "Setup aus JSON wird auf erlaubte Werte begrenzt")
+
+
+func test_quali() -> void:
+	var tr := Track.load_from("res://data/tracks/porto_celeste.json")
+	var drivers := [
+		{"id": "a", "team": "x", "pace": 95, "consistency": 95},
+		{"id": "b", "team": "y", "pace": 70, "consistency": 70},
+		{"id": "p", "team": "y", "pace": 80, "consistency": 80},
+	]
+	var teams := {"x": {"id": "x", "car": {"aero": 90, "power": 90, "chassis": 90}}, "y": {"id": "y", "car": {"aero": 70, "power": 70, "chassis": 70}}}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1
+	var res := Weekend.simulate_quali(tr, drivers, func(id): return teams[id], 1.0, rng, "p", 50.0)
+	print("    Qualifying: ", res)
+	check(res[0].driver == "p" and res[1].driver == "a" and res[2].driver == "b", "Qualifying: gefahrene Zeit zählt, starkes Team vor schwachem")
+	check(res[2].time - res[1].time > 0.5, "Qualifying: Abstand stark zu schwach %.2f s" % (res[2].time - res[1].time))
+
+
+## Boxenstopp: Einfahrt, Stopp, neue Reifen, Ausfahrt am Streckenrand
+func test_pit_stop() -> void:
+	var t := Track.load_from("res://data/tracks/porto_celeste.json")
+	var pit := PitLane.new(t, ["aurora"])
+	var car := CarSim.new()
+	car.compound = "medium"
+	car.tire_wear = [0.5, 0.6]
+	car.damage.front_wing = 0.5
+	var p := pit.new_state()
+	p.requested = true
+	p.compound = "hard"
+	var i := t.index_at(pit.entry_s + 5.0)
+	car.pos = t.center[i]
+	car.track_s = t.progress(car.pos, i)
+	car.vx = 60.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var time := 0.0
+	var stopped := false
+	while time < 120.0:
+		var busy := pit.update(p, car, "aurora", DT, rng)
+		if p.state == "stop":
+			stopped = true
+		if not busy:
+			break
+		time += DT
+	var j := t.nearest(car.pos)
+	var lat := t.lateral(car.pos, j)
+	print("    Boxengasse %.0f m in %.1f s, Standzeit %.1f s" % [pit.length, time, p.stop_time])
+	check(stopped and p.stops == 1 and car.compound == "hard" and car.tire_wear[0] == 0.0, "Boxenstopp: hält an, neue harte Reifen")
+	check(car.damage.front_wing == 0.0 and p.stop_time > 8.0, "Boxenstopp: Frontflügel getauscht, kostet Zeit (%.1f s)" % p.stop_time)
+	check(absf(lat) <= t.width * 0.5 and absf(t.progress(car.pos, j) - pit.exit_s) < 15.0, "Boxenstopp: Rückkehr auf die Strecke bei der Ausfahrt")
+	check(time > pit.length / PitLane.SPEED and time < pit.length / PitLane.SPEED + 25.0, "Boxenstopp: Zeit in der Gasse plausibel (%.1f s)" % time)

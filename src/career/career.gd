@@ -18,6 +18,8 @@ var player_driver_id := ""
 var history: Array = []       # Rennergebnisse der Saison
 var projects: Array = []      # laufende Entwicklungsprojekte
 var news: Array = []          # kurze Meldungen für den Karriere Hub
+var quali: Dictionary = {}    # {"round": n, "results": [{driver, time}]} des aktuellen Rennens
+var setups: Dictionary = {}   # Strecke -> Setup des Spielers (CarSetup.to_dict)
 var _rng := RandomNumberGenerator.new()
 
 
@@ -50,13 +52,15 @@ func _read_json(file: String) -> Dictionary:
 	return CarSim.load_json("res://data/" + file)
 
 
-func new_career(player_name: String = "Spieler", team_id: String = "tidewater") -> void:
+func new_career(player_name: String = "Player", team_id: String = "tidewater") -> void:
 	_load_defaults()
 	season = 1
 	round = 0
 	history.clear()
 	projects.clear()
 	news.clear()
+	setups.clear()
+	quali.clear()
 	for tm in teams:
 		tm["points"] = 0
 		tm["budget_left_m"] = float(tm.get("budget_m", 140))
@@ -77,7 +81,7 @@ func new_career(player_name: String = "Spieler", team_id: String = "tidewater") 
 		pd.is_player = true
 		player_driver_id = pd.id
 	active = true
-	news.append("Willkommen bei %s. Saison %d startet." % [team_by_id(team_id).get("name", "?"), season])
+	news.append("Welcome to %s. Season %d starts." % [team_by_id(team_id).get("name", "?"), season])
 
 
 func save_to(path: String = SAVE_PATH) -> void:
@@ -87,6 +91,7 @@ func save_to(path: String = SAVE_PATH) -> void:
 		"season": season, "round": round, "calendar": calendar, "points_table": points_table,
 		"rules": rules, "parts": parts, "teams": teams, "drivers": drivers,
 		"player_driver_id": player_driver_id, "history": history, "projects": projects, "news": news,
+		"setups": setups, "quali": quali,
 	}
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	f.store_string(JSON.stringify(data, "\t"))
@@ -111,6 +116,8 @@ func load_from(path: String = SAVE_PATH) -> bool:
 	history = d.history
 	projects = d.projects
 	news = d.get("news", [])
+	setups = d.get("setups", {})
+	quali = d.get("quali", {})
 	active = true
 	return true
 
@@ -193,7 +200,7 @@ func apply_race_result(results: Array) -> void:
 		advance_development()
 	_refresh_allowances()
 	if season_over():
-		news.append("Saison %d beendet. Weltmeister: %s" % [season, driver_standings()[0].name])
+		news.append("Season %d finished. Champion: %s" % [season, driver_standings()[0].name])
 	if self.is_inside_tree():
 		save_to()
 
@@ -268,7 +275,7 @@ func advance_development() -> void:
 		t.car[key] = snappedf(min(float(t.car[key]) + gain, 99.0), 0.1)
 		t.upgrades.append({"part": pr.part, "gain": snappedf(gain, 0.01), "round": round})
 		if t.id == player_team().get("id", ""):
-			news.append("%s fertig: %s +%.1f" % [p.name, key, gain])
+			news.append("%s done: %s +%.1f" % [p.name, key, gain])
 	# KI Teams starten selbst Projekte, bevorzugt Aero
 	for t in teams:
 		if t.id == player_team().get("id", "") or not project_for(t.id).is_empty():
@@ -276,3 +283,35 @@ func advance_development() -> void:
 		var choices := ["floor", "front_wing", "rear_wing", "sidepods", "suspension", "gearbox"]
 		var pick: String = choices[_rng.randi() % choices.size()]
 		start_project(t.id, pick)
+
+
+func setup_for(track_id: String) -> CarSetup:
+	return CarSetup.from_dict(setups.get(track_id, {}))
+
+
+func store_setup(track_id: String, s: CarSetup) -> void:
+	setups[track_id] = s.to_dict()
+
+
+## Qualifying Ergebnis für das aktuelle Rennen, leer wenn noch keins gefahren
+func quali_results() -> Array:
+	if int(quali.get("round", -1)) == round and quali.get("season", season) == season:
+		return quali.get("results", [])
+	return []
+
+
+## Qualifying (simuliert, optional mit gefahrener Zeit des Spielers) speichern
+func run_quali(player_time := 0.0) -> Array:
+	var tr := Track.load_from("res://data/tracks/%s.json" % current_track_id())
+	var diff := float(Settings.data.ai_difficulty) / 100.0
+	var res := Weekend.simulate_quali(tr, drivers, team_by_id, diff, _rng, player_driver_id, player_time)
+	# Der Spieler ohne gefahrene Zeit bekommt die simulierte (wie "Simulate qualifying")
+	quali = {"round": round, "season": season, "results": res}
+	var pos := 1
+	for r in res:
+		if r.driver == player_driver_id:
+			news.append("Qualifying %s: P%d for %s" % [tr.name, pos, player_driver().get("name", "?")])
+		pos += 1
+	if is_inside_tree():
+		save_to()
+	return res

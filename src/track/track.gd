@@ -11,6 +11,10 @@ var country := ""
 var width := 13.0
 var runoff := 14.0
 var default_laps := 5
+# Boxengasse: Seite (-1 rechts, +1 links) und Länge vor und nach der Ziellinie
+var pit_side := -1
+var pit_entry_before := 120.0
+var pit_exit_after := 360.0
 
 var center := PackedVector2Array()
 var tangent := PackedVector2Array()
@@ -34,6 +38,10 @@ static func load_from(path: String) -> Track:
 	t.width = float(d.get("width_m", 13.0))
 	t.runoff = float(d.get("runoff_m", 14.0))
 	t.default_laps = int(d.get("default_laps", 5))
+	var pit: Dictionary = d.get("pit", {})
+	t.pit_side = int(pit.get("side", -1))
+	t.pit_entry_before = float(pit.get("entry_before_line_m", 120.0))
+	t.pit_exit_after = float(pit.get("exit_after_line_m", 360.0))
 	var pts := PackedVector2Array()
 	for p in d.get("points", []):
 		pts.append(Vector2(p[0], p[1]))

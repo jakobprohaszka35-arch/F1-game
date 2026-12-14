@@ -26,7 +26,7 @@ func _ready() -> void:
 	add_child(_http)
 	_http.request_completed.connect(_on_release_info)
 	# Im Editor und in Tests nicht nachfragen
-	if OS.has_feature("editor") or DisplayServer.get_name() == "headless":
+	if OS.has_feature("editor") or OS.has_feature("web") or DisplayServer.get_name() == "headless":
 		return
 	if Settings.data.get("check_updates", true):
 		check()
@@ -70,7 +70,7 @@ static func is_newer(a: String, b: String) -> bool:
 
 func download_and_install() -> void:
 	if installer_url == "":
-		update_failed.emit("Kein Installer in der Release gefunden")
+		update_failed.emit("No installer found in the release")
 		return
 	DirAccess.make_dir_recursive_absolute("user://update")
 	_dl_path = "user://update/setup.exe"
@@ -90,12 +90,12 @@ func _process(_d: float) -> void:
 func _on_downloaded(result: int, code: int, _h: PackedStringArray, _b: PackedByteArray) -> void:
 	set_process(false)
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
-		update_failed.emit("Download fehlgeschlagen (Code %d)" % code)
+		update_failed.emit("Download failed (code %d)" % code)
 		return
 	var exe := ProjectSettings.globalize_path(_dl_path)
 	# /SILENT zeigt nur den Fortschritt, der Installer schließt das alte Spiel selbst
 	var pid := OS.create_process(exe, ["/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART"])
 	if pid <= 0:
-		update_failed.emit("Installer konnte nicht gestartet werden")
+		update_failed.emit("Installer could not be started")
 		return
 	get_tree().quit()

@@ -21,6 +21,11 @@ jobs:
       - name: Projekt importieren
         run: ./godot --headless --path . --editor --quit || true
       - name: Physik, KI und Karriere Tests
+        timeout-minutes: 10
         run: ./godot --headless --path . --script res://tests/run_tests.gd
-      - name: Smoke Test (alle Screens plus Rennen mit 20 Autos)
+      # Ein Skriptfehler lässt Godot hängen statt abzubrechen, darum Zeitlimits
+      - name: Smoke Test (alle Screens, Rennen mit 20 Autos, Qualifying)
+        timeout-minutes: 10
         run: ./godot --headless --fixed-fps 240 --path . -- --smoke
+      - name: Asset Tests (Automodell, Lackierung, Streckenbausatz)
+        run: ./godot --headless --path . --script res://tests/test_assets.gd

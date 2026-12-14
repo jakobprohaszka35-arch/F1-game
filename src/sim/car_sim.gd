@@ -76,6 +76,7 @@ var deployed_lap := 0.0
 var compound := "medium"
 var tire_temp := [85.0, 85.0]   # vorne, hinten
 var tire_wear := [0.0, 0.0]     # 0 neu, 1 komplett runter
+var pressure_delta := [0.0, 0.0] # psi über (+) oder unter (-) dem optimalen Druck, aus CarSetup
 var surface_grip := 1.0         # Asphalt 1.0, Kerb, Gras
 var on_kerb := false
 var low_drag := false           # aktiver Aero Geradeausmodus
@@ -102,6 +103,8 @@ var front_slip := 0.0
 var rear_slip := 0.0
 var deploying := 0.0     # aktuelle MGU-K Leistung in W
 var lat_g := 0.0
+var track_s := 0.0       # Fortschritt auf der Runde in m, setzt das Rennen
+var track_lat := 0.0     # seitlicher Abstand zur Mittellinie in m
 var long_g := 0.0
 
 var _shift_timer := 0.0
@@ -242,7 +245,9 @@ func _tire_grip(axle: int) -> float:
 	var dt_rel: float = (tire_temp[axle] - t_opt) / t_window
 	var temp_f := clampf(1.0 - 0.08 * dt_rel * dt_rel, 0.78, 1.0)
 	var wear_f: float = 1.0 - 0.28 * tire_wear[axle]
-	return float(c.grip) * temp_f * wear_f * surface_grip * grip_scale
+	# Weniger Druck = größere Aufstandsfläche, etwas mehr Grip, aber mehr Hitze
+	var press_f := clampf(1.0 - 0.006 * float(pressure_delta[axle]), 0.97, 1.02)
+	return float(c.grip) * temp_f * wear_f * press_f * surface_grip * grip_scale
 
 
 # ---------------------------------------------------------------- Antrieb
@@ -456,10 +461,11 @@ func step(dt: float) -> void:
 	var slips := [p_slip_f, p_slip_r]
 	var axle_heat := [1.45, 1.0]  # Vorderreifen sind schmaler, werden pro Watt schneller warm
 	for i in 2:
-		var heat: float = slips[i] * 0.00011 * float(c.heat) * axle_heat[i]
+		var press_heat := clampf(1.0 - 0.05 * float(pressure_delta[i]), 0.8, 1.25)
+		var heat: float = slips[i] * 0.00011 * float(c.heat) * axle_heat[i] * press_heat
 		var cool: float = (tire_temp[i] - 30.0) * (0.012 + v_fwd * 0.00035)
 		tire_temp[i] += (heat - cool) * dt
-		tire_wear[i] = min(tire_wear[i] + slips[i] * dt / 1.0e6 * float(c.wear_per_mj), 1.0)
+		tire_wear[i] = min(tire_wear[i] + slips[i] * dt / 1.0e6 * float(c.wear_per_mj) * press_heat, 1.0)
 
 	fuel = max(fuel - fuel_burn * in_throttle * dt, 0.0)
 

@@ -10,18 +10,18 @@ func setup(m: Node, _args: Dictionary) -> void:
 
 func _ready() -> void:
 	var v := UI.screen(self)
-	v.add_child(UI.title("APEX KARRIERE"))
-	v.add_child(UI.label("Version %s  ·  Arbeitstitel" % Updater.current_version(), 14, UI.MUTED))
+	v.add_child(UI.title("APEX CAREER"))
+	v.add_child(UI.label("Version %s  ·  working title" % Updater.current_version(), 14, UI.MUTED))
 	var spacer := Control.new()
 	spacer.custom_minimum_size.y = 30
 	v.add_child(spacer)
 	if Career.has_save():
-		v.add_child(UI.button("Karriere fortsetzen", func(): Career.load_from(); main.go("hub")))
-	v.add_child(UI.button("Neue Karriere", func(): main.go("new_career")))
-	v.add_child(UI.button("Testfahrt (freies Fahren)", func(): main.go("race", {"mode": "test", "track": "inntalring"})))
-	v.add_child(UI.button("Editor: Fahrer, Teams, Lackierungen", func(): main.go("editor")))
-	v.add_child(UI.button("Einstellungen", func(): main.go("settings")))
-	v.add_child(UI.button("Beenden", func(): get_tree().quit()))
+		v.add_child(UI.button("Continue career", func(): Career.load_from(); main.go("hub")))
+	v.add_child(UI.button("New career", func(): main.go("new_career")))
+	v.add_child(UI.button("Test drive (free practice)", func(): main.go("race", {"mode": "test", "track": "inntalring"})))
+	v.add_child(UI.button("Editor: drivers, teams, liveries", func(): main.go("editor")))
+	v.add_child(UI.button("Settings", func(): main.go("settings")))
+	v.add_child(UI.button("Quit", func(): get_tree().quit()))
 
 	_update_box = VBoxContainer.new()
 	v.add_child(_update_box)
@@ -33,11 +33,11 @@ func _ready() -> void:
 func _on_update(version: String, _notes: String) -> void:
 	for c in _update_box.get_children():
 		c.queue_free()
-	_update_box.add_child(UI.label("Update verfügbar: %s" % version, 20, UI.ACCENT))
+	_update_box.add_child(UI.label("Update available: %s" % version, 20, UI.ACCENT))
 	var bar := ProgressBar.new()
 	bar.custom_minimum_size = Vector2(260, 16)
 	bar.visible = false
-	var btn := UI.button("Jetzt installieren", func():
+	var btn := UI.button("Install now", func():
 		bar.visible = true
 		Updater.download_and_install())
 	_update_box.add_child(btn)
