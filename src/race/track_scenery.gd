@@ -32,6 +32,12 @@ func build(t: Track, team_colors: Array = [], p_pit: PitLane = null, team_ids: A
 		_pit_area(team_colors, team_ids)
 	_grandstands_and_boards(team_colors)
 	_marshals()
+	_distance_boards()
+	_footbridge()
+	_tv_towers()
+	_floodlights()
+	if pit:
+		_paddock()
 	_trees()
 	for part in _batches:
 		_flush(part, _batches[part])
@@ -286,6 +292,97 @@ func _marshals() -> void:
 		var p := track.center[i] + track.normal[i] * off * side
 		var b := p + track.tangent[i]
 		_add("marshal_post", segment_xf(p, b, -track.normal[i] * side, 1.0))
+
+
+## true, wenn auf dieser Seite an Punkt i die Boxengasse mit den Garagen liegt
+func _pit_zone(i: int, side: float) -> bool:
+	return pit != null and side == pit.side and pit.lane_s(track.s_at[i]) < pit.length + 60.0
+
+
+## Bremspunkt Tafeln 300, 200 und 100 m vor dem Ende langer Geraden
+func _distance_boards() -> void:
+	var m := track.count()
+	var off := track.width * 0.5 + track.runoff + 1.0
+	var n_boards := 0
+	for st in _straights(150.0):
+		var side: float = st.side
+		var end_i: int = st.i + st.n
+		for d: int in [300, 200, 100]:
+			if d > st.n * Track.STEP:
+				continue
+			var i0 := posmod(end_i - int(d / Track.STEP), m)
+			if _pit_zone(i0, side):
+				continue
+			var p := track.center[i0] + track.normal[i0] * off * side
+			_add("distance_board_%d" % d, segment_xf(p, p + track.tangent[i0] * 1.4, -track.normal[i0] * side, 1.4))
+			n_boards += 1
+	counts["distance_boards"] = n_boards
+
+
+## Eine Fußgängerbrücke über die längste Gerade abseits von Start und Ziel
+func _footbridge() -> void:
+	var m := track.count()
+	var best := {}
+	for st in _straights(150.0):
+		var i0: int = posmod(st.i + int(st.n / 5), m)
+		var s := track.s_at[i0]
+		if s < 400.0 or s > track.length - 400.0:
+			continue
+		if _pit_zone(i0, 1.0) or _pit_zone(i0, -1.0):
+			continue
+		if best.is_empty() or st.n > best.n:
+			best = {"i": i0, "n": st.n}
+	if best.is_empty():
+		return
+	var i: int = best.i
+	var span := track.width * 0.5 + track.runoff + 4.0
+	var a := track.center[i] - track.normal[i] * span
+	var b := track.center[i] + track.normal[i] * span
+	# wie die Startampel: X quer über die Strecke, -Z zu den anrollenden Autos
+	_add("footbridge", segment_xf(a, b, -track.tangent[i], 30.0))
+
+
+## Kameratürme außen an Kurvenausgängen, mindestens 450 m auseinander
+func _tv_towers() -> void:
+	var m := track.count()
+	var off := track.width * 0.5 + track.runoff + 5.0
+	var last_s := -1000.0
+	for i in m:
+		var kp := track.line_kappa[i]
+		var s := track.s_at[i]
+		if absf(kp) < 0.01 or s - last_s < 450.0:
+			continue
+		var side := -signf(kp)   # außen
+		if _pit_zone(i, side):
+			continue
+		var p := track.center[i] + track.normal[i] * off * side
+		_add("tv_tower", segment_xf(p, p + track.tangent[i] * 2.0, -track.normal[i] * side, 2.0))
+		last_s = s
+
+
+## Flutlichtmasten hinter der Start Ziel Geraden, gegenüber den Boxen
+func _floodlights() -> void:
+	var m := track.count()
+	var side := -pit.side if pit else -1.0
+	var off := track.width * 0.5 + track.runoff + 16.0
+	var every := int(60.0 / Track.STEP)
+	for i in range(0, m, every):
+		var s := track.s_at[i]
+		if s > 260.0 and s < track.length - 200.0:
+			continue
+		var p := track.center[i] + track.normal[i] * off * side
+		_add("floodlight", segment_xf(p, p + track.tangent[i], -track.normal[i] * side, 1.0))
+
+
+## Hospitality Zelte im Fahrerlager hinter den Garagen
+func _paddock() -> void:
+	var off := pit.lane_off + (5.5 + 14.0 + 4.0) * pit.side
+	var g := PitLane.MERGE + 20.0
+	while g < pit.length - PitLane.MERGE - 10.0:
+		var a := _lane_point2(g, off)
+		var b := _lane_point2(g + 10.0, off)
+		_add("paddock_tent", segment_xf(a, b, _lane_point2(g, 0.0) - a, 10.0))
+		g += 14.0
 
 
 ## Bäume außerhalb der Mauern. Ein Punkt gilt als frei, wenn er weit genug von

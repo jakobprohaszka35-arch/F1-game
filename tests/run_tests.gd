@@ -257,6 +257,25 @@ func test_scenery() -> void:
 	check(barriers == t.count() * 2, "Begrenzung auf beiden Seiten lückenlos (%d Segmente)" % barriers)
 	check(sc.counts.get("grandstand_modules", 0) >= 2, "Tribünen an den Geraden (%d Module)" % sc.counts.get("grandstand_modules", 0))
 	check(sc.start_lights.size() == 5, "Startampel mit 5 Lampen")
+	check(sc.counts.get("distance_boards", 0) >= 1, "Bremspunkt Tafeln vor den Geraden Enden (%d)" % sc.counts.get("distance_boards", 0))
+	check(sc.counts.get("tv_tower", 0) >= 1, "Kameratürme an Kurven (%d)" % sc.counts.get("tv_tower", 0))
+	check(sc.counts.get("floodlight", 0) >= 1, "Flutlicht an Start und Ziel (%d)" % sc.counts.get("floodlight", 0))
+	check(sc.counts.get("footbridge", 0) <= 1, "Höchstens eine Fußgängerbrücke")
+	# Mit Boxengasse: Zelte im Fahrerlager, keine Tafeln oder Türme auf der Boxenseite
+	var pl := PitLane.new(t)
+	var sc2 := TrackScenery.new()
+	sc2.build(t, [Color.RED, Color.BLUE], pl)
+	check(sc2.counts.get("paddock_tent", 0) >= 2, "Zelte im Fahrerlager hinter den Garagen (%d)" % sc2.counts.get("paddock_tent", 0))
+	var on_pit_side := 0
+	for part in ["tv_tower", "distance_board_100", "distance_board_200", "distance_board_300"]:
+		for xf: Transform3D in sc2._batches.get(part, []):
+			var p := Vector2(xf.origin.x, -xf.origin.z)
+			var i := t.nearest(p)
+			var side := signf((p - t.center[i]).dot(t.normal[i]))
+			if side == pl.side and pl.lane_s(t.s_at[i]) < pl.length:
+				on_pit_side += 1
+	check(on_pit_side == 0, "Keine Tafeln oder Türme in der Boxengasse (%d)" % on_pit_side)
+	sc2.free()
 	var trees := 0
 	var too_close := 0
 	var clear := t.width * 0.5 + t.runoff
