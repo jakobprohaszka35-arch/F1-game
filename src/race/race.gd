@@ -57,6 +57,9 @@ func _ready() -> void:
 	track_mesh = TrackMesh.new()
 	track_mesh.build(track, line_profile, Settings.data.assists.racing_line)
 	add_child(track_mesh)
+	var scenery := TrackScenery.new()
+	scenery.build(track)
+	add_child(scenery)
 	for e in entries:
 		add_child(e.visual)
 	camera = Camera3D.new()
