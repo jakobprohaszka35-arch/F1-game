@@ -129,5 +129,17 @@ func _screenshots() -> void:
 			get_viewport().get_texture().get_image().save_png("user://shots/%s.png" % marks[f])
 		if f == 60 * 28:
 			current.cam_mode = 1
+	# Blick auf Boxengasse und Garagen (Kamera fest, Rennen pausiert)
+	current.paused = true
+	var sc: TrackScenery = current.scenery
+	var pl: PitLane = current.pit
+	var target := TrackMesh.to3(sc._lane_point2(160.0, pl.lane_off + 4.0 * pl.side))
+	var from := TrackMesh.to3(sc._lane_point2(110.0, -pl.lane_off * 0.6), 14.0)
+	current.set_process(false)
+	current.camera.position = from
+	current.camera.look_at(target)
+	for i in 4:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png("user://shots/pit.png")
 	print("Screenshots in ", ProjectSettings.globalize_path("user://shots"))
 	get_tree().quit()

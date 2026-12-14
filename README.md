@@ -42,6 +42,24 @@ Wichtig: Das Auto Update funktioniert nur, solange das Repository öffentlich is
 
 Die Standarddaten liegen als JSON in `data/`: `teams.json`, `drivers.json`, `season.json`, `development.json`, `car_base.json` und die Strecken in `data/tracks/`. Im Spiel gibt es den Editor für Fahrer, Teams und Lackierungsfarben. "Als Standard speichern" schreibt nach `user://mods/`, dann starten neue Karrieren mit deinen Namen und Werten. Eigene Streckendaten einfach als neue JSON mit Kontrollpunkten anlegen und im Kalender in `season.json` eintragen.
 
+### Eigene Lackierungen, Helme und Automodelle (wie bei Monoposto)
+
+Im Editor auf "Mod Ordner öffnen" klicken. Das Spiel legt dort pro Team und Fahrer einen Ordner und die Malvorlagen an (unter Windows `%APPDATA%\Godot\app_userdata\Apex Karriere\mods`):
+
+```
+mods/templates/car_livery_template.png   Vorlage für die Lackierung (2048 x 2048)
+mods/templates/helmet_template.png       Vorlage für den Helm
+mods/cars/<team>/livery.png              eigene Lackierung
+mods/cars/<team>/model.glb               eigenes Automodell (Konventionen in assets/README.md)
+mods/drivers/<fahrer>/helmet.png         eigener Helm
+```
+
+Danach "Mods neu laden" oder das Spiel neu starten. Fremde Modelle aus dem Netz gehören nur in diesen lokalen Ordner, nicht ins Repo, weil deren Lizenzen das Weitergeben meistens verbieten.
+
+## Rennwochenende
+
+Im Karriere Hub: Setup (Flügel, Bremsbalance, Reifendruck, Übersetzung, Startreifen), Qualifying fahren oder simulieren, dann das Rennen von dem Startplatz. Im Rennen fordert `P` einen Boxenstopp an, die Reifen dafür wählst du im Pausenmenü. Ab 8 Runden Renndistanz sind zwei Mischungen Pflicht, sonst gibt es 30 Sekunden Strafe.
+
 ## Aufbau
 
 | Ordner | Inhalt |
