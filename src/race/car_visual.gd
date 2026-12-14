@@ -1,28 +1,42 @@
 class_name CarVisual
 extends Node3D
-## Platzhalter Modell aus Grundkörpern, eingefärbt mit der Team Lackierung.
-## Später durch ein echtes Modell mit Lackierungs Editor (Decals) ersetzt.
+## Automodell aus Blender (assets/models/cars/formula_car.glb), eingefärbt mit der
+## Team Lackierung oder einer Mod Textur. Fehlt das Modell, Platzhalter aus Grundkörpern.
 ## Lokale Achsen: +X nach vorne, +Y nach oben.
+
+const MODEL_PATH := "res://assets/models/cars/formula_car.glb"
+const LIVERY_SHADER := preload("res://src/race/livery.gdshader")
+## Materialnamen aus tools/blender/build_formula_car.py
+const MAT_LIVERY := "livery"
+const MAT_HELMET := "helmet"
+const MAT_COMPOUND := "tyre_compound"
+
+## Farben der Reifenmischungen für den Streifen auf der Reifenflanke
+const COMPOUND_COLORS := {
+	"soft": Color("#e0261b"), "medium": Color("#f2c21a"), "hard": Color("#f2f2f2"),
+	"inter": Color("#2fae3c"), "wet": Color("#1f6fe0"),
+}
 
 var front_wheels: Array = []
 var all_wheels: Array = []
 var brake_glow: MeshInstance3D
-
-
-const MODEL_PATH := "res://assets/models/cars/formula_car.glb"
-## Materialnamen aus tools/blender/build_formula_car.py, die pro Team umgefärbt werden
-const LIVERY_SLOTS := {"Livery_Primary": "primary", "Livery_Secondary": "secondary", "Livery_Accent": "accent"}
-
-## true, sobald das Blender Modell geladen wurde (sonst Platzhalter aus Grundkörpern)
+## true, sobald ein echtes Modell geladen wurde (sonst Platzhalter aus Grundkörpern)
 var uses_model := false
 var _wheel_spin_axis := Vector3.UP
+var _compound_mats: Array = []
 
 
-func build(colors: Dictionary, number: int, driver_name: String) -> void:
+## livery_tex: optionale Lackierung (Mod livery.png, 2048x2048, UVs laut
+##   assets/templates/car_livery_template.png). Ohne Textur gelten die Teamfarben.
+## helmet_tex: optionale Helmtextur (Mod helmet.png, UVs laut assets/templates/helmet_template.png)
+## model_scene: optionales Mod Modell, Konventionen siehe assets/README.md
+func build(colors: Dictionary, number: int, driver_name: String, livery_tex: Texture2D = null,
+		helmet_tex: Texture2D = null, model_scene: PackedScene = null) -> void:
 	var prim := Color(colors.get("primary", "#cccccc"))
 	var sec := Color(colors.get("secondary", "#222222"))
 	var acc := Color(colors.get("accent", "#ffffff"))
-	if _build_model({"primary": prim, "secondary": sec, "accent": acc}):
+	var livery := {"primary": prim, "secondary": sec, "accent": acc}
+	if _build_model(livery, livery_tex, helmet_tex, model_scene):
 		_add_label(number, driver_name, acc)
 		return
 	_box(Vector3(3.2, 0.42, 0.9), Vector3(0.2, 0.38, 0), prim)        # Monocoque
@@ -56,18 +70,23 @@ func build(colors: Dictionary, number: int, driver_name: String) -> void:
 	_add_label(number, driver_name, acc)
 
 
-## Lädt das Blender Modell, färbt die Lackierung ein und sucht Räder und Bremslicht.
-## Gibt false zurück, wenn das Modell fehlt, dann baut build() den Platzhalter.
-func _build_model(livery: Dictionary) -> bool:
-	if not ResourceLoader.exists(MODEL_PATH):
-		return false
-	var scene := load(MODEL_PATH) as PackedScene
+## Lädt das Modell, färbt die Lackierung ein und sucht Räder und Bremslicht.
+## Gibt false zurück, wenn kein Modell da ist, dann baut build() den Platzhalter.
+func _build_model(livery: Dictionary, livery_tex: Texture2D, helmet_tex: Texture2D,
+		model_scene: PackedScene) -> bool:
+	var scene := model_scene
+	if scene == null:
+		if not ResourceLoader.exists(MODEL_PATH):
+			return false
+		scene = load(MODEL_PATH) as PackedScene
 	if scene == null:
 		return false
 	var model := scene.instantiate() as Node3D
+	if model == null:
+		return false
 	add_child(model)
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
-		_apply_livery(mi, livery)
+		_apply_materials(mi, livery, livery_tex, helmet_tex)
 	for wname in ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"]:
 		var w := model.find_child(wname, true, false) as Node3D
 		if w == null:
@@ -90,18 +109,56 @@ func _build_model(livery: Dictionary) -> bool:
 	return true
 
 
-func _apply_livery(mi: MeshInstance3D, livery: Dictionary) -> void:
+func _apply_materials(mi: MeshInstance3D, livery: Dictionary, livery_tex: Texture2D,
+		helmet_tex: Texture2D) -> void:
 	if mi.mesh == null:
 		return
 	for i in mi.mesh.get_surface_count():
 		var src := mi.mesh.surface_get_material(i)
-		if src == null or not LIVERY_SLOTS.has(src.resource_name):
+		if src == null:
 			continue
-		var m := src.duplicate() as BaseMaterial3D
-		if m == null:
-			continue
-		m.albedo_color = livery[LIVERY_SLOTS[src.resource_name]]
-		mi.set_surface_override_material(i, m)
+		var mname := src.resource_name.to_lower()
+		if mname == MAT_LIVERY:
+			var sm := ShaderMaterial.new()
+			sm.shader = LIVERY_SHADER
+			sm.set_shader_parameter("primary", livery["primary"])
+			sm.set_shader_parameter("secondary", livery["secondary"])
+			sm.set_shader_parameter("accent", livery["accent"])
+			if livery_tex != null:
+				sm.set_shader_parameter("livery_texture", livery_tex)
+				sm.set_shader_parameter("use_texture", true)
+			mi.set_surface_override_material(i, sm)
+		elif mname == MAT_HELMET:
+			var hm := src.duplicate() as BaseMaterial3D
+			if hm == null:
+				continue
+			hm.vertex_color_use_as_albedo = false
+			if helmet_tex != null:
+				hm.albedo_texture = helmet_tex
+				hm.albedo_color = Color.WHITE
+			else:
+				hm.albedo_color = livery["accent"]
+			mi.set_surface_override_material(i, hm)
+
+
+## Färbt den Streifen auf allen Reifen um, z. B. nach einem Boxenstopp.
+## compound: "soft", "medium", "hard", "inter" oder "wet". Ohne Modell passiert nichts.
+func set_tyre_compound(compound: String) -> void:
+	var c: Color = COMPOUND_COLORS.get(compound, COMPOUND_COLORS["medium"])
+	if _compound_mats.is_empty():
+		for w in all_wheels:
+			var mi := w as MeshInstance3D
+			if mi == null or mi.mesh == null:
+				continue
+			for i in mi.mesh.get_surface_count():
+				var src := mi.mesh.surface_get_material(i)
+				if src != null and src.resource_name.to_lower() == MAT_COMPOUND:
+					var m := src.duplicate() as BaseMaterial3D
+					if m != null:
+						mi.set_surface_override_material(i, m)
+						_compound_mats.append(m)
+	for m in _compound_mats:
+		m.albedo_color = c
 
 
 func _add_label(number: int, driver_name: String, acc: Color) -> void:

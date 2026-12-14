@@ -24,3 +24,5 @@ jobs:
         run: ./godot --headless --path . --script res://tests/run_tests.gd
       - name: Smoke Test (alle Screens plus Rennen mit 20 Autos)
         run: ./godot --headless --fixed-fps 240 --path . -- --smoke
+      - name: Asset Tests (Automodell, Lackierung, Streckenbausatz)
+        run: ./godot --headless --path . --script res://tests/test_assets.gd
