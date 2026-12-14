@@ -8,13 +8,35 @@ var theme: Theme
 
 func _ready() -> void:
 	theme = UI.theme()
+	# Im Browser läuft GDScript etwa halb so schnell, darum dort 120 Hz Physik.
+	# Mit --hz120 lässt sich das am PC nachstellen.
+	if OS.has_feature("web") or "--hz120" in OS.get_cmdline_user_args():
+		Engine.physics_ticks_per_second = 120
+		Engine.max_physics_steps_per_frame = 6
 	if "--smoke" in OS.get_cmdline_user_args():
 		_smoke_test()
 		return
 	if "--shots" in OS.get_cmdline_user_args():
 		_screenshots()
 		return
+	if "--demo" in OS.get_cmdline_user_args() or (OS.has_feature("web") and "demo" in str(JavaScriptBridge.eval("location.search", true))):
+		_web_demo()
+		return
 	go("menu")
+
+
+## Browser Testlauf mit ?demo in der Adresse: KI fährt, Konsole zeigt FPS
+## und Physik Zeit, damit man die Performance im Browser messen kann.
+func _web_demo() -> void:
+	Career.new_career("Demo", "tidewater")
+	go("race", {"mode": "career", "track": "porto_celeste", "laps": 2, "autopilot": true})
+	while current != null and current.get("state") != null:
+		await get_tree().create_timer(3.0).timeout
+		if current == null or current.get("perf_phys_ms") == null:
+			break
+		print("PERF fps %d, Physik %.2f ms pro Schritt (%d Hz), Grafik Update %.2f ms" % [
+			Engine.get_frames_per_second(), current.perf_phys_ms,
+			Engine.physics_ticks_per_second, current.perf_proc_ms])
 
 
 ## Automatischer Durchlauf aller Screens plus ein kurzes Rennen mit 20 KI

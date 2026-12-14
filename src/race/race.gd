@@ -34,6 +34,8 @@ var bar_ffb: ProgressBar
 var pause_panel: PanelContainer
 var track_mesh: TrackMesh
 var _tower_t := 0.0
+var perf_phys_ms := 0.0      # gleitender Mittelwert, für ?demo im Browser
+var perf_proc_ms := 0.0
 
 
 func setup(m: Node, args: Dictionary) -> void:
@@ -140,6 +142,12 @@ func _spawn_cars() -> void:
 func _physics_process(dt: float) -> void:
 	if paused:
 		return
+	var t0 := Time.get_ticks_usec()
+	_sim_step(dt)
+	perf_phys_ms = lerpf(perf_phys_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.02)
+
+
+func _sim_step(dt: float) -> void:
 	if state == "countdown":
 		countdown -= dt
 		if countdown <= 0.0:
@@ -174,6 +182,8 @@ func _surface_and_walls(e: Dictionary) -> void:
 	e.idx = track.nearest(car.pos, e.idx)
 	var i: int = e.idx
 	var lat := track.lateral(car.pos, i)
+	car.track_s = track.progress(car.pos, i)
+	car.track_lat = lat
 	var a := absf(lat)
 	var half := track.width * 0.5
 	car.on_kerb = a > half and a < half + 1.2
@@ -195,6 +205,7 @@ func _surface_and_walls(e: Dictionary) -> void:
 			car.set_velocity_world(v)
 			var where := "front" if car.forward().dot(n_out) > 0.6 else "side"
 			car.apply_impact(vn, where, damage_scale)
+			_log_hit(car, "Mauer " + where, vn)
 
 
 ## Zwei Kreise pro Auto (vorne, hinten). Grob, aber reicht für
@@ -232,6 +243,20 @@ func _car_collisions() -> void:
 							b.set_velocity_world(vb + imp)
 							a.apply_impact(rel, "front" if ca > 0 else "rear", damage_scale)
 							b.apply_impact(rel, "front" if cb > 0 else "rear", damage_scale)
+							_log_hit(a, "Auto", rel)
+							_log_hit(b, "Auto", rel)
+
+
+## Mit --impacts werden harte Treffer ausgegeben, zum Tunen der KI.
+var _log_impacts := "--impacts" in OS.get_cmdline_user_args()
+func _log_hit(car: CarSim, what: String, v: float) -> void:
+	if not _log_impacts or v < 4.0:
+		return
+	for e in entries:
+		if e.car == car:
+			var fv: float = e.ai._follow_v if e.ai else -1.0
+			print("HIT t=%.1f #%d %s v=%.1f s=%.0f lat=%.1f spd=%.1f follow=%.1f ghost=%.1f susp=%.2f%s" % [race_time, entries.find(e), what, v,
+				car.track_s, car.track_lat, car.speed(), fv, car.ghost_t, car.damage.suspension, " AUS" if car.retired else ""])
 
 
 func _lap_logic(e: Dictionary) -> void:
@@ -304,6 +329,12 @@ func _process(dt: float) -> void:
 		_toggle_pause()
 	if paused:
 		return
+	var t0 := Time.get_ticks_usec()
+	_frame_update(dt)
+	perf_proc_ms = lerpf(perf_proc_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)
+
+
+func _frame_update(dt: float) -> void:
 	if Input.is_action_just_pressed("camera"):
 		cam_mode = (cam_mode + 1) % 2
 	if Input.is_action_just_pressed("racing_line") and track_mesh.line_node:

@@ -102,6 +102,8 @@ var front_slip := 0.0
 var rear_slip := 0.0
 var deploying := 0.0     # aktuelle MGU-K Leistung in W
 var lat_g := 0.0
+var track_s := 0.0       # Fortschritt auf der Runde in m, setzt das Rennen
+var track_lat := 0.0     # seitlicher Abstand zur Mittellinie in m
 var long_g := 0.0
 
 var _shift_timer := 0.0
